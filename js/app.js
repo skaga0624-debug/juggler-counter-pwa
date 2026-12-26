@@ -278,12 +278,54 @@
       ? hist.map((h) => `<li><span>${h.totalG}G (+${h.gap})</span><strong>${Calc.BONUS_LABELS[h.kind] || h.kind}</strong></li>`).join("")
       : `<li class="muted"><span>まだ履歴がありません</span></li>`;
 
+    // Delete unit button guard
+    const canDelete = session.units.length > 1;
+    $("delete-unit-btn").disabled = !canDelete;
+    $("delete-unit-hint").textContent = canDelete
+      ? `現在 ${session.units.length}台登録中`
+      : "最後の1台は削除できません（初期化は設定のリセット）";
+
+    // Landscape swap class
+    document.body.classList.toggle("landscape-swap", Boolean(session.landscapeSwap));
+    $("landscape-swap-chk").checked = Boolean(session.landscapeSwap);
+
     // Settings inputs
     $("rate-select").value = session.rateId || "50_50";
     $("lend-input").value = session.lendPer1k;
     $("exch-input").value = session.exchPer1k;
     $("memo-input").value = u.memo || "";
     updateWakeLockBtn();
+  }
+
+  function openSpecModal() {
+    const u = Calc.ensureUnitDefaults(curUnit());
+    const spec = Specs.getMachineById(u.machineId);
+    const pg = Calc.getPersonalG(u);
+    const c = Calc.getCounts(u);
+
+    $("spec-modal-title").textContent = `📊 ${spec.name} 設定差まとめ`;
+    $("spec-tips").textContent = spec.tips || spec.note || "";
+    $("spec-actuals").innerHTML =
+      `<b>あなたの実戦値（個人 ${pg}G）</b>: ` +
+      `BB ${c.myBb}(${Calc.formatDenom(pg, c.myBb, 1)}) / RB ${c.myRb}(${Calc.formatDenom(pg, c.myRb, 1)}) / 合算 ${Calc.formatDenom(pg, c.myTotal, 1)}<br>` +
+      `単独RB ${u.soloRb || 0}(${Calc.formatDenom(pg, u.soloRb, 1)}) / チェRB ${u.chRb || 0}(${Calc.formatDenom(pg, u.chRb, 1)}) / ` +
+      `ぶどう ${Calc.formatDenom(pg, u.budo, 2)} / 非重複チェ ${Calc.formatDenom(pg, u.cherry, 1)}`;
+
+    const hasChDiff = Boolean(spec.nonOverlapCherry);
+    const head = `<thead><tr><th>設定</th><th>BIG</th><th>REG</th><th>合算</th><th>単独RB</th><th>チェRB</th><th>ぶどう</th><th class="${hasChDiff ? "hl-cherry" : ""}">非重複チェ</th><th>機械割</th></tr></thead>`;
+    const rows = [0, 1, 2, 3, 4, 5].map((i) => {
+      const comb = 1 / (1 / spec.bb[i] + 1 / spec.rb[i]);
+      const chTxt = hasChDiff ? `1/${spec.nonOverlapCherry[i].toFixed(1)}` : "-";
+      const rowCls = i >= 4 ? "hl-high" : "";
+      return `<tr class="${rowCls}"><td><b>設定${i + 1}</b></td><td>1/${spec.bb[i].toFixed(1)}</td><td>1/${spec.rb[i].toFixed(1)}</td><td>1/${comb.toFixed(1)}</td><td>1/${spec.soloRb[i].toFixed(1)}</td><td>1/${spec.chRb[i].toFixed(1)}</td><td>1/${spec.budo[i].toFixed(2)}</td><td class="${hasChDiff ? "hl-cherry" : ""}">${chTxt}</td><td>${spec.payout[i].toFixed(1)}%</td></tr>`;
+    }).join("");
+    $("spec-table").innerHTML = head + `<tbody>${rows}</tbody>`;
+    $("spec-detail-link").href = spec.detailUrl || "#";
+    $("spec-modal").classList.remove("hidden");
+  }
+
+  function closeSpecModal() {
+    $("spec-modal").classList.add("hidden");
   }
 
   function openBonusModal(kind) {
@@ -447,6 +489,41 @@
     $("copy-mid-btn").addEventListener("click", () => copyText(Calc.formatMidSessionCopy(curUnit(), session), "途中相談テキスト"));
     $("copy-end-btn").addEventListener("click", () => copyText(Calc.formatEndSessionCopy(session), "終了ログ"));
     $("wakelock-btn").addEventListener("click", toggleWakeLock);
+
+    // Spec modal
+    $("spec-btn").addEventListener("click", openSpecModal);
+    $("spec-btn-2").addEventListener("click", openSpecModal);
+    $("spec-close-btn").addEventListener("click", closeSpecModal);
+    $("spec-close-top-btn").addEventListener("click", closeSpecModal);
+    $("spec-modal").addEventListener("click", (e) => {
+      if (e.target === $("spec-modal")) closeSpecModal();
+    });
+
+    // Delete current unit tab
+    $("delete-unit-btn").addEventListener("click", () => {
+      if (session.units.length <= 1) {
+        showToast("最後の1台は削除できません");
+        return;
+      }
+      const idx = session.activeUnitIndex;
+      const spec = Specs.getMachineById(curUnit().machineId);
+      if (!confirm(`${idx + 1}台目（${spec.shortName}）を削除しますか？`)) return;
+      const res = Calc.deleteUnit(session, idx);
+      if (res.ok) {
+        saveSession();
+        renderAll();
+        showToast(`${idx + 1}台目を削除しました`);
+      } else {
+        showToast(res.reason);
+      }
+    });
+
+    // Landscape swap toggle
+    $("landscape-swap-chk").addEventListener("change", (e) => {
+      session.landscapeSwap = e.target.checked;
+      saveSession();
+      renderAll();
+    });
 
     // Settings modal
     $("settings-btn").addEventListener("click", () => $("settings-modal").classList.remove("hidden"));

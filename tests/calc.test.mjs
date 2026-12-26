@@ -161,3 +161,52 @@ test("mid-session copy includes split BB/RB probabilities and reverse grape", ()
   assert.match(mid, /単独8\(1\/375\.0\)/);
   assert.match(mid, /逆算ぶどう参考/);
 });
+
+test("deleteUnit removes unit, shifts active index, guards last unit, and recalculates totals", () => {
+  const s = Calc.createEmptySession("2026-12-27");
+  s.units[0].investYen = 5000;
+  s.units.push(Calc.createEmptyUnit({ investYen: 3000, machineId: "neo_aim" }));
+  s.units.push(Calc.createEmptyUnit({ investYen: 2000, machineId: "gogo_3" }));
+  s.activeUnitIndex = 2;
+
+  assert.equal(Calc.calcSessionTotals(s).totalInYenEq, 10000);
+
+  const r1 = Calc.deleteUnit(s, 2);
+  assert.equal(r1.ok, true);
+  assert.equal(s.units.length, 2);
+  assert.equal(s.activeUnitIndex, 1);
+  assert.equal(Calc.calcSessionTotals(s).totalInYenEq, 8000);
+
+  const r2 = Calc.deleteUnit(s, 0);
+  assert.equal(r2.ok, true);
+  assert.equal(s.units.length, 1);
+  assert.equal(s.activeUnitIndex, 0);
+  assert.equal(s.units[0].machineId, "neo_aim");
+  assert.equal(Calc.calcSessionTotals(s).totalInYenEq, 3000);
+
+  const rLast = Calc.deleteUnit(s, 0);
+  assert.equal(rLast.ok, false);
+  assert.equal(s.units.length, 1);
+});
+
+test("all 9 machines have verified DMM detailUrl, 6 payout values, and tips", () => {
+  const expected = {
+    my_vi: "https://p-town.dmm.com/machines/5054",
+    my_v: "https://p-town.dmm.com/machines/4029",
+    neo_aim: "https://p-town.dmm.com/machines/4801",
+    funky_2: "https://p-town.dmm.com/machines/3961",
+    happy_v3: "https://p-town.dmm.com/machines/4230",
+    gogo_3: "https://p-town.dmm.com/machines/4375",
+    girls_ss: "https://p-town.dmm.com/machines/4540",
+    mr_jug: "https://p-town.dmm.com/machines/4588",
+    ultra_miracle: "https://p-town.dmm.com/machines/4683",
+  };
+  for (const m of Specs.MACHINES) {
+    assert.equal(m.detailUrl, expected[m.id], `mismatch for ${m.id}`);
+    assert.equal(m.payout.length, 6);
+    assert.equal(m.bb.length, 6);
+    assert.equal(m.rb.length, 6);
+    assert.equal(m.budo.length, 6);
+    assert.ok(m.tips && m.tips.length >= 20);
+  }
+});

@@ -87,6 +87,29 @@ html, body {
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
 .form-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 0.72rem; color: var(--muted); }
 .form-grid .span-2 { grid-column: span 2; }
+.machine-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.spec-mini-btn {
+  background: #0c4a6e;
+  color: #e0f2fe;
+  border: 1px solid #38bdf8;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.delete-unit-row { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 0.72rem; }
+.delete-unit-btn {
+  background: #450a0a;
+  color: #fca5a5;
+  border: 1px solid #b91c1c;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.delete-unit-btn:disabled { opacity: 0.45; border-color: var(--border); color: var(--muted); background: var(--card-2); }
 input, select {
   width: 100%;
   background: var(--card-2);
@@ -290,10 +313,52 @@ input, select {
 }
 .modal-box {
   width: 100%; max-width: 420px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 14px;
+}
+.modal-box.modal-wide { max-width: 680px; }
+.spec-tips {
+  background: #0b1220;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--amber);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+.spec-actuals {
+  background: #0c2336;
+  border: 1px solid #0284c7;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.spec-table { width: 100%; border-collapse: collapse; font-size: 0.72rem; white-space: nowrap; }
+.spec-table th, .spec-table td { border: 1px solid var(--border); padding: 4px 6px; text-align: center; }
+.spec-table th { background: var(--card-2); color: var(--muted); }
+.spec-table .hl-cherry { background: rgba(244, 63, 94, 0.16); color: #fecdd3; font-weight: 700; }
+.spec-table .hl-high { background: rgba(16, 185, 129, 0.14); }
+.spec-link-btn {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #0369a1;
+  border: 1px solid #38bdf8;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.84rem;
 }
 .modal-title { font-weight: 800; font-size: 1rem; margin-bottom: 4px; }
 .modal-sub { font-size: 0.76rem; color: var(--muted); margin-bottom: 8px; }
@@ -335,4 +400,67 @@ input, select {
   border-radius: 999px;
   white-space: nowrap;
   max-width: calc(100vw - 24px);
+}
+
+/* Landscape 2-column layout (smartphone landscape) */
+@media (orientation: landscape) and (max-height: 540px) {
+  body {
+    height: 100dvh;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.95fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "topbar dock"
+      "content dock";
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  body.landscape-swap {
+    grid-template-columns: minmax(280px, 0.95fr) minmax(0, 1.35fr);
+    grid-template-areas:
+      "dock topbar"
+      "dock content";
+  }
+  .topbar {
+    grid-area: topbar;
+    position: relative;
+    padding: 5px 8px;
+  }
+  .content {
+    grid-area: content;
+    max-width: none;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px 8px 16px;
+  }
+  .thumb-dock {
+    grid-area: dock;
+    position: relative;
+    max-width: none;
+    width: 100%;
+    height: 100%;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px);
+    overflow: hidden;
+  }
+  body.landscape-swap .thumb-dock {
+    border-left: 0;
+    border-right: 1px solid var(--border);
+  }
+  .bonus-row { margin-bottom: 8px; }
+  .b-btn { padding: 10px 2px; font-size: 0.74rem; }
+  .main-tap-row { grid-template-columns: 1fr; gap: 8px; }
+  .budo-btn, .budo-10-btn { min-height: 92px; }
+  .side-stack { flex-direction: row; }
+  .cherry-btn, .undo-btn { min-height: 46px; flex: 1; }
+  .modal { align-items: center; padding: 8px; }
+  .modal-box { max-height: 94dvh; padding: 10px 12px; }
+  .numpad-grid button { padding: 8px; font-size: 1rem; }
 }

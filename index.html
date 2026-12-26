@@ -17,6 +17,7 @@
   <header class="topbar">
     <div id="unit-tabs" class="unit-tabs"></div>
     <div class="topbar-actions">
+      <button id="spec-btn" class="icon-btn" type="button" title="設定差まとめ">📊</button>
       <button id="wakelock-btn" class="icon-btn" type="button" title="スリープ防止">☀️</button>
       <button id="settings-btn" class="icon-btn" type="button" title="設定・データ">⚙️</button>
     </div>
@@ -33,7 +34,10 @@
           <input id="unit-no-input" type="text" inputmode="numeric" placeholder="例: 738">
         </label>
         <label class="span-2">機種（ガリぞう氏確定値9機種）
-          <select id="machine-select"></select>
+          <div class="machine-row">
+            <select id="machine-select"></select>
+            <button id="spec-btn-2" class="spec-mini-btn" type="button">📊 設定差</button>
+          </div>
         </label>
         <label id="hall-custom-wrap" class="span-2 hidden">ホール名（自由入力）
           <input id="hall-custom-input" type="text" placeholder="ホール名を入力">
@@ -56,6 +60,10 @@
         <label>開始RB
           <input id="start-rb-input" type="number" inputmode="numeric" min="0">
         </label>
+        <div class="span-2 delete-unit-row">
+          <button id="delete-unit-btn" class="delete-unit-btn" type="button">🗑 この台を削除</button>
+          <span id="delete-unit-hint" class="muted"></span>
+        </div>
       </div>
     </details>
 
@@ -212,6 +220,23 @@
     </div>
   </div>
 
+  <!-- Spec Sheet Modal -->
+  <div id="spec-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-wide">
+      <div class="row-between">
+        <div id="spec-modal-title" class="modal-title">設定差まとめ</div>
+        <button id="spec-close-top-btn" type="button" class="icon-btn">✕</button>
+      </div>
+      <div id="spec-tips" class="spec-tips"></div>
+      <div id="spec-actuals" class="spec-actuals"></div>
+      <div class="scroll-x">
+        <table id="spec-table" class="spec-table"></table>
+      </div>
+      <a id="spec-detail-link" class="spec-link-btn" href="#" target="_blank" rel="noopener noreferrer">詳細はこちら（DMMぱちタウン） ↗</a>
+      <button id="spec-close-btn" type="button" class="btn-secondary" style="width:100%;margin-top:8px;">閉じる</button>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
@@ -225,6 +250,9 @@
         </label>
         <label>1k交換枚数
           <input id="exch-input" type="number" inputmode="numeric" min="1">
+        </label>
+        <label class="span-2 inline-chk" style="flex-direction:row;padding:4px 0;">
+          <input id="landscape-swap-chk" type="checkbox"> 横画面の左右入替（右=情報 / 左=操作）
         </label>
         <label class="span-2">メモ
           <input id="memo-input" type="text" placeholder="根拠・周囲状況など">

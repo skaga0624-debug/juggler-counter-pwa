@@ -56,9 +56,23 @@
       investMode: "cash", // "cash" | "medal"
       medalStep: 46, // 46 | 50
       wakeLockOn: false,
+      landscapeSwap: false,
       activeUnitIndex: 0,
       units: [createEmptyUnit()],
     };
+  }
+
+  function deleteUnit(session, index) {
+    if (!session || !Array.isArray(session.units) || session.units.length <= 1) {
+      return { ok: false, reason: "最後の1台は削除できません。初期化は設定のリセットを使ってください。" };
+    }
+    const idx = Number(index);
+    if (Number.isNaN(idx) || idx < 0 || idx >= session.units.length) {
+      return { ok: false, reason: "無効な台インデックスです。" };
+    }
+    const removed = session.units.splice(idx, 1)[0];
+    session.activeUnitIndex = Math.min(idx, session.units.length - 1);
+    return { ok: true, removed, activeUnitIndex: session.activeUnitIndex };
   }
 
   function getPersonalG(u) {
@@ -415,6 +429,7 @@
   return {
     createEmptyUnit,
     createEmptySession,
+    deleteUnit,
     ensureUnitDefaults,
     syncTotalGFromHamari,
     setCurrentHamariG,
