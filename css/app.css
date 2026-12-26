@@ -198,7 +198,8 @@ input, select {
 .inline-chk { font-size: 0.72rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 .inline-chk input { width: auto; }
 .hist-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; }
-.hist-list li { background: var(--card-2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between; }
+.hist-list li { background: var(--card-2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.hist-list li.hist-milestone { background: rgba(124, 58, 237, 0.16); border-color: rgba(168, 85, 247, 0.5); color: #ede9fe; font-size: 0.74rem; }
 
 /* Sticky bottom thumb dock */
 .thumb-dock {
@@ -448,7 +449,7 @@ input, select {
     border-left: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 6px;
     padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px);
     overflow: hidden;
@@ -462,20 +463,20 @@ input, select {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
+    margin-bottom: 4px;
   }
   .dock-copy-bar .copy-btn {
     padding: 8px 6px;
     font-size: 0.78rem;
   }
-  .dock-controls-bottom { margin-top: auto; }
-  .bonus-row { margin-bottom: 6px; }
+  .bonus-row { margin-bottom: 0; }
   .b-btn { padding: 8px 2px; font-size: 0.72rem; }
-  .minor-row { margin-bottom: 6px; }
+  .minor-row { margin-bottom: 0; }
   .m-btn { padding: 6px; font-size: 0.72rem; }
   .main-tap-row { grid-template-columns: 1fr; gap: 6px; }
-  .budo-btn, .budo-10-btn { min-height: 76px; }
+  .budo-btn, .budo-10-btn { min-height: 74px; }
   .side-stack { flex-direction: row; gap: 6px; }
-  .cherry-btn, .undo-btn { min-height: 42px; flex: 1; }
+  .cherry-btn, .undo-btn { min-height: 40px; flex: 1; }
   .modal { align-items: center; padding: 8px; }
   .modal-box { max-height: 94dvh; padding: 10px 12px; }
   .numpad-grid button { padding: 8px; font-size: 1rem; }

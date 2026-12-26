@@ -272,10 +272,25 @@
     $("fin-rev-budo").textContent = revBudo ? `逆算ぶどう参考: 1/${revBudo.toFixed(2)}` : "逆算ぶどう参考: -";
     $("session-total-bar").innerHTML = `本日トータル(${session.units.length}台): 投資 ${totals.totalInYenEq.toLocaleString()}円 / 収支 <span class="${totals.totalBalanceYen >= 0 ? "pos" : "neg"}">${totals.totalBalanceYen >= 0 ? "+" : ""}${totals.totalBalanceYen.toLocaleString()}円</span>`;
 
-    // Bonus history
-    const hist = (u.bonusHistory || []).slice(-10).reverse();
-    $("bonus-history").innerHTML = hist.length
-      ? hist.map((h) => `<li><span>${h.totalG}G (+${h.gap})</span><strong>${Calc.BONUS_LABELS[h.kind] || h.kind}</strong></li>`).join("")
+    // Combined bonus + grape milestone history (newest first)
+    const mergedHist = [
+      ...(u.bonusHistory || []).map((h) => ({
+        kind: "bonus",
+        ts: h.ts || 0,
+        html: `<span>${h.totalG}G (+${h.gap})</span><strong>${Calc.BONUS_LABELS[h.kind] || h.kind}</strong>`,
+        cls: "",
+      })),
+      ...(u.budoMilestones || []).map((m) => ({
+        kind: "milestone",
+        ts: m.timestamp || 0,
+        html: `<span>🍇 ぶどう${m.milestone}回（${m.grapeCount}回）</span><strong>個人${m.personalGames}G (${m.grapeRate})</strong>`,
+        cls: "hist-milestone",
+      })),
+    ]
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, 14);
+    $("bonus-history").innerHTML = mergedHist.length
+      ? mergedHist.map((item) => `<li class="${item.cls}">${item.html}</li>`).join("")
       : `<li class="muted"><span>まだ履歴がありません</span></li>`;
 
     // Delete unit button guard

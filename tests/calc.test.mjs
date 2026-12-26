@@ -210,3 +210,43 @@ test("all 9 machines have verified DMM detailUrl, 6 payout values, and tips", ()
     assert.ok(m.tips && m.tips.length >= 20);
   }
 });
+
+test("budo milestones record at 100/200, cross-over +10, and revert on Undo", () => {
+  // Exact 100 and 200 via +1
+  const u1 = Calc.createEmptyUnit({ startG: 0, currentG: 580, budo: 99 });
+  Calc.applyCounter(u1, "budo", 1);
+  assert.equal(u1.budo, 100);
+  assert.equal(u1.budoMilestones.length, 1);
+  assert.equal(u1.budoMilestones[0].milestone, 100);
+  assert.equal(u1.budoMilestones[0].grapeCount, 100);
+  assert.equal(u1.budoMilestones[0].personalGames, 580);
+  assert.equal(u1.budoMilestones[0].grapeRate, "1/5.80");
+
+  // Undo reverts below 100 and removes milestone
+  Calc.undoLast(u1);
+  assert.equal(u1.budo, 99);
+  assert.equal(u1.budoMilestones.length, 0);
+
+  // Reach 200
+  u1.budo = 199;
+  u1.currentG = 1160;
+  Calc.applyCounter(u1, "budo", 1);
+  assert.equal(u1.budoMilestones.length, 1);
+  assert.equal(u1.budoMilestones[0].milestone, 200);
+  assert.equal(u1.budoMilestones[0].grapeCount, 200);
+  assert.equal(u1.budoMilestones[0].totalGames, 1160);
+
+  // +10 crossing 95 -> 105 records actual count 105
+  const u2 = Calc.createEmptyUnit({ startG: 0, currentG: 610, budo: 95 });
+  Calc.applyCounter(u2, "budo", 10);
+  assert.equal(u2.budo, 105);
+  assert.equal(u2.budoMilestones.length, 1);
+  assert.equal(u2.budoMilestones[0].milestone, 100);
+  assert.equal(u2.budoMilestones[0].grapeCount, 105);
+  assert.equal(u2.budoMilestones[0].grapeRate, "1/5.81");
+
+  // Undo +10 reverts to 95 and removes milestone
+  Calc.undoLast(u2);
+  assert.equal(u2.budo, 95);
+  assert.equal(u2.budoMilestones.length, 0);
+});

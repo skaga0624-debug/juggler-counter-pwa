@@ -39,6 +39,7 @@
       investMedals: Number(o.investMedals) || 0,
       currentMedals: o.currentMedals !== undefined ? o.currentMedals : "",
       bonusHistory: [],
+      budoMilestones: [],
       undoStack: [],
       showPieroBell: false,
       showMinorCherry: false,
@@ -220,9 +221,30 @@
   }
 
   function applyCounter(u, field, delta) {
+    ensureUnitDefaults(u);
     const d = delta == null ? 1 : delta;
-    u[field] = Math.max(0, (Number(u[field]) || 0) + d);
-    pushUndo(u, { type: "counter", field, delta: d });
+    const before = Number(u[field]) || 0;
+    const after = Math.max(0, before + d);
+    u[field] = after;
+    let addedMilestone = false;
+    let milestoneEntry = null;
+    if (field === "budo" && d > 0 && Math.floor(after / 100) > Math.floor(before / 100)) {
+      const milestone = Math.floor(after / 100) * 100;
+      const pg = getPersonalG(u);
+      const tg = Number(u.currentG) || 0;
+      const grapeRate = pg > 0 ? formatDenom(pg, after, 2) : "-";
+      milestoneEntry = {
+        milestone,
+        grapeCount: after,
+        personalGames: pg,
+        totalGames: tg,
+        grapeRate,
+        timestamp: Date.now(),
+      };
+      u.budoMilestones.push(milestoneEntry);
+      addedMilestone = true;
+    }
+    pushUndo(u, { type: "counter", field, delta: d, addedMilestone });
     return u;
   }
 
@@ -239,6 +261,7 @@
   }
 
   function ensureUnitDefaults(u) {
+    if (!Array.isArray(u.budoMilestones)) u.budoMilestones = [];
     if (u.startHamariG === undefined) u.startHamariG = 0;
     if (u.lastBonusTotalG === undefined) u.lastBonusTotalG = Number(u.currentG) || Number(u.startG) || 0;
     if (u.currentHamariG === undefined) u.currentHamariG = 0;
@@ -323,6 +346,9 @@
     const last = u.undoStack.pop();
     if (last.type === "counter") {
       u[last.field] = Math.max(0, (Number(u[last.field]) || 0) - last.delta);
+      if (last.addedMilestone && Array.isArray(u.budoMilestones) && u.budoMilestones.length) {
+        u.budoMilestones.pop();
+      }
     } else if (last.type === "investYen") {
       u.investYen = Math.max(0, (Number(u.investYen) || 0) - last.delta);
     } else if (last.type === "investMedals") {
