@@ -1,0 +1,202 @@
+(function (root, factory) {
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.JugglerSpecs = factory();
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const META = {
+    source: "ガリぞう氏確定値ベース（juggler_specs.json 準拠）",
+    inPerG: 3.0,
+    repDenom: 7.298,
+    repPay: 3.0,
+    budoPay: 8.0,
+  };
+
+  // NOTE:
+  // - bb / rb / budo は big-daito-higashi/data/master/juggler_specs.json と一致。
+  // - soloRbShare: REG全体に対する単独REG比率目安（残りがチェリー重複REG目安）。
+  // - nonOverlapCherry: 機種により設定差あり（参考基準値）。
+  // - bigCherryProminent: マイV/マイVI/ハッピーVⅢ/ウルミラは非重複チェリーボタンを常時大きめ表示。
+  const MACHINES = [
+    {
+      id: "my_vi",
+      name: "マイジャグラーVI",
+      shortName: "マイVI",
+      bbNet: 240,
+      rbNet: 96,
+      chPay: 2,
+      chDenom: 33.5,
+      bigCherryProminent: true,
+      hasPieroBell: false,
+      budoWeight: 1.0,
+      bb: [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+      rb: [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+      budo: [5.90, 5.85, 5.80, 5.78, 5.76, 5.66],
+      soloRb: [655.4, 595.8, 496.5, 404.5, 390.1, 327.7],
+      chRb: [1092.3, 1092.3, 1040.2, 1024.0, 862.3, 762.0],
+      nonOverlapCherry: [38.1, 38.1, 37.8, 36.6, 36.4, 35.6],
+    },
+    {
+      id: "my_v",
+      name: "マイジャグラーV",
+      shortName: "マイV",
+      bbNet: 240,
+      rbNet: 96,
+      chPay: 2,
+      chDenom: 33.5,
+      bigCherryProminent: true,
+      hasPieroBell: false,
+      budoWeight: 1.0,
+      bb: [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+      rb: [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+      budo: [5.90, 5.85, 5.80, 5.78, 5.76, 5.66],
+      soloRb: [655.4, 595.8, 496.5, 404.5, 390.1, 327.7],
+      chRb: [1092.3, 1092.3, 1040.2, 1024.0, 862.3, 762.0],
+      nonOverlapCherry: [38.1, 38.1, 37.8, 36.6, 36.4, 35.6],
+    },
+    {
+      id: "neo_aim",
+      name: "ネオアイムジャグラーEX",
+      shortName: "ネオアイム",
+      bbNet: 252,
+      rbNet: 96,
+      chPay: 2,
+      chDenom: 33.5,
+      bigCherryProminent: false,
+      hasPieroBell: false,
+      budoWeight: 1.0,
+      bb: [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
+      rb: [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
+      budo: [6.02, 6.02, 6.02, 6.02, 6.02, 5.78],
+      soloRb: [630.2, 574.9, 474.9, 442.8, 364.1, 364.1],
+      chRb: [1456.4, 1310.7, 1092.3, 1092.3, 851.1, 851.1],
+      nonOverlapCherry: null,
+    },
+    {
+      id: "funky_2",
+      name: "ファンキージャグラー2",
+      shortName: "ファンキー2",
+      bbNet: 240,
+      rbNet: 96,
+      chPay: 2,
+      chDenom: 33.5,
+      bigCherryProminent: false,
+      hasPieroBell: false,
+      budoWeight: 1.0,
+      bb: [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
+      rb: [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
+      budo: [5.94, 5.92, 5.88, 5.83, 5.76, 5.67],
+      soloRb: [630.2, 585.1, 528.5, 464.8, 434.0, 378.8],
+      chRb: [1456.4, 1337.5, 1191.6, 1057.0, 963.8, 851.1],
+      nonOverlapCherry: null,
+    },
+    {
+      id: "happy_v3",
+      name: "ハッピージャグラーVⅢ",
+      shortName: "ハッピーVⅢ",
+      bbNet: 240,
+      rbNet: 96,
+      chPay: 4,
+      chDenom: 56.55,
+      bigCherryProminent: true,
+      hasPieroBell: true,
+      budoWeight: 0.9,
+      bb: [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
+      rb: [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
+      budo: [6.04, 6.01, 5.98, 5.84, 5.81, 5.79],
+      soloRb: [612.5, 555.4, 508.0, 455.1, 412.2, 385.5],
+      chRb: [1129.9, 1040.2, 963.8, 885.6, 809.1, 762.0],
+      nonOverlapCherry: [62.0, 61.5, 60.8, 59.5, 58.6, 57.5],
+    },
+    {
+      id: "gogo_3",
+      name: "ゴーゴージャグラー3",
+      shortName: "ゴーゴー3",
+      bbNet: 240,
+      rbNet: 96,
+      chPay: 2,
+      chDenom: 33.37,
+      bigCherryProminent: false,
+      hasPieroBell: false,
+      budoWeight: 1.0,
+      bb: [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
+      rb: [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
+      budo: [6.25, 6.20, 6.15, 6.07, 6.00, 5.92],
+      soloRb: [508.0, 474.9, 434.0, 381.0, 350.5, 332.7],
+      chRb: [1170.3, 1110.8, 1040.2, 910.2, 840.2, 799.2],
+      nonOverlapCherry: null,
+    },
+    {
+      id: "girls_ss",
+      name: "ジャグラーガールズSS",
+      shortName: "ガールズSS",
+      bbNet: 240,
+      rbNet: 96,
+      chPay: 2,
+      chDenom: 33.0,
+      bigCherryProminent: false,
+      hasPieroBell: false,
+      budoWeight: 1.0,
+      bb: [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
+      rb: [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
+      budo: [5.98, 5.98, 5.98, 5.98, 5.88, 5.83],
+      soloRb: [546.1, 504.1, 455.1, 404.5, 390.1, 362.1],
+      chRb: [1260.3, 1149.8, 1040.2, 923.0, 885.6, 829.6],
+      nonOverlapCherry: null,
+    },
+    {
+      id: "mr_jug",
+      name: "ミスタージャグラー",
+      shortName: "ミスター",
+      bbNet: 240,
+      rbNet: 96,
+      chPay: 4,
+      chDenom: 37.24,
+      bigCherryProminent: false,
+      hasPieroBell: true,
+      budoWeight: 0.7,
+      note: "ピエロ1/420.1・ベル1/655.4により逆算ぶどうの誤差大",
+      bb: [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
+      rb: [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
+      budo: [6.29, 6.22, 6.15, 6.09, 6.02, 5.96],
+      soloRb: [541.6, 512.0, 478.4, 417.5, 368.2, 339.6],
+      chRb: [1213.6, 1149.8, 1074.4, 963.8, 851.1, 789.6],
+      nonOverlapCherry: null,
+    },
+    {
+      id: "ultra_miracle",
+      name: "ウルトラミラクルジャグラー",
+      shortName: "ウルミラ",
+      bbNet: 240,
+      rbNet: 96,
+      chPay: 2,
+      chDenom: 34.5,
+      bigCherryProminent: true,
+      hasPieroBell: false,
+      budoWeight: 1.0,
+      bb: [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
+      rb: [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
+      budo: [5.93, 5.93, 5.93, 5.93, 5.87, 5.81],
+      soloRb: [618.3, 585.1, 508.0, 468.1, 431.2, 402.1],
+      chRb: [1365.3, 1285.0, 1129.9, 1040.2, 963.8, 897.8],
+      nonOverlapCherry: [39.0, 38.8, 38.5, 38.0, 37.4, 36.8],
+    },
+  ];
+
+  const HALL_PRESETS = ["BDH", "ライジング苗穂", "その他"];
+  const RATE_PRESETS = [
+    { id: "50_50", label: "等価 (50枚貸 / 50枚交換)", lendPer1k: 50, exchPer1k: 50 },
+    { id: "46_50", label: "非等価 (46枚貸 / 50枚交換)", lendPer1k: 46, exchPer1k: 50 },
+    { id: "46_52", label: "5.2枚 (46枚貸 / 52枚交換)", lendPer1k: 46, exchPer1k: 52 },
+    { id: "46_46", label: "46枚等価 (46枚貸 / 46枚交換)", lendPer1k: 46, exchPer1k: 46 },
+  ];
+
+  function getMachineById(id) {
+    return MACHINES.find((m) => m.id === id) || MACHINES[0];
+  }
+
+  return { META, MACHINES, HALL_PRESETS, RATE_PRESETS, getMachineById };
+});

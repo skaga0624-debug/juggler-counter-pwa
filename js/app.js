@@ -1,0 +1,459 @@
+(function () {
+  "use strict";
+
+  const Specs = window.JugglerSpecs;
+  const Calc = window.JugglerCalc;
+  const STORAGE_KEY = "juggler_counter_pwa_v1";
+
+  let session = loadSession();
+  let estMode = "combined"; // "combined" | "personal"
+  let pendingBonusKind = null;
+  let numpadBuf = "";
+  let wakeLockObj = null;
+  let toastTimer = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.units) && parsed.units.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (_) {
+      // ignore corrupted storage
+    }
+    return Calc.createEmptySession();
+  }
+
+  function saveSession() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    } catch (_) {
+      // ignore storage quota errors
+    }
+  }
+
+  function curUnit() {
+    const idx = Math.min(Math.max(0, session.activeUnitIndex || 0), session.units.length - 1);
+    session.activeUnitIndex = idx;
+    return session.units[idx];
+  }
+
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 1800);
+  }
+
+  function flashEl(el) {
+    if (!el) return;
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+  }
+
+  async function copyText(text, label) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      showToast(label + "をコピーしました");
+    } catch (_) {
+      showToast("コピーに失敗しました");
+    }
+  }
+
+  async function toggleWakeLock() {
+    if (!("wakeLock" in navigator)) {
+      showToast("このブラウザはスリープ防止非対応です");
+      return;
+    }
+    try {
+      if (wakeLockObj) {
+        await wakeLockObj.release();
+        wakeLockObj = null;
+        session.wakeLockOn = false;
+        showToast("スリープ防止 OFF");
+      } else {
+        wakeLockObj = await navigator.wakeLock.request("screen");
+        session.wakeLockOn = true;
+        wakeLockObj.addEventListener("release", () => {
+          wakeLockObj = null;
+          updateWakeLockBtn();
+        });
+        showToast("スリープ防止 ON");
+      }
+      saveSession();
+      updateWakeLockBtn();
+    } catch (_) {
+      showToast("スリープ防止の切替に失敗しました");
+    }
+  }
+
+  function updateWakeLockBtn() {
+    $("wakelock-btn").classList.toggle("on", Boolean(wakeLockObj));
+  }
+
+  function initSelects() {
+    $("hall-select").innerHTML = Specs.HALL_PRESETS.map(
+      (h) => `<option value="${h}">${h}</option>`
+    ).join("");
+    $("machine-select").innerHTML = Specs.MACHINES.map(
+      (m) => `<option value="${m.id}">${m.name}</option>`
+    ).join("");
+    $("rate-select").innerHTML = Specs.RATE_PRESETS.map(
+      (r) => `<option value="${r.id}">${r.label}</option>`
+    ).join("");
+  }
+
+  function renderTabs() {
+    const tabs = session.units
+      .map((u, idx) => {
+        const spec = Specs.getMachineById(u.machineId);
+        const cls = idx === session.activeUnitIndex ? "tab-btn active" : "tab-btn";
+        return `<button class="${cls}" type="button" data-tab-idx="${idx}">${idx + 1}台目 ${spec.shortName}</button>`;
+      })
+      .join("");
+    $("unit-tabs").innerHTML = tabs + `<button id="add-unit-btn" class="tab-btn add" type="button">＋台移動</button>`;
+    $("unit-tabs").querySelectorAll("[data-tab-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        session.activeUnitIndex = Number(btn.dataset.tabIdx);
+        saveSession();
+        renderAll();
+      });
+    });
+    $("add-unit-btn").addEventListener("click", () => {
+      const prev = curUnit();
+      const next = Calc.createEmptyUnit({ hall: prev.hall, hallCustom: prev.hallCustom });
+      session.units.push(next);
+      session.activeUnitIndex = session.units.length - 1;
+      saveSession();
+      renderAll();
+      showToast(`${session.units.length}台目を追加しました`);
+    });
+  }
+
+  function renderInvestButtons() {
+    const isCash = session.investMode === "cash";
+    $("inv-cash-btn").classList.toggle("active", isCash);
+    $("inv-medal-btn").classList.toggle("active", !isCash);
+    if (isCash) {
+      $("inv-buttons").innerHTML = `
+        <button class="inv-btn" type="button" data-cash="1000">+1k</button>
+        <button class="inv-btn" type="button" data-cash="5000">+5k</button>
+        <button class="inv-btn" type="button" data-cash="10000">+10k</button>
+      `;
+      $("inv-buttons").querySelectorAll("[data-cash]").forEach((b) => {
+        b.addEventListener("click", () => {
+          Calc.applyInvestCash(curUnit(), Number(b.dataset.cash));
+          saveSession();
+          flashEl(b);
+          renderAll();
+        });
+      });
+    } else {
+      const step = session.medalStep || 46;
+      $("inv-buttons").innerHTML = `
+        <button class="inv-btn" type="button" data-medal="${step}">+${step}枚</button>
+        <button class="inv-btn" type="button" data-medal="${step * 5}">+${step * 5}枚</button>
+        <button class="inv-btn" type="button" id="toggle-medal-step">単位:${step}</button>
+      `;
+      $("inv-buttons").querySelectorAll("[data-medal]").forEach((b) => {
+        b.addEventListener("click", () => {
+          Calc.applyInvestMedal(curUnit(), Number(b.dataset.medal));
+          saveSession();
+          flashEl(b);
+          renderAll();
+        });
+      });
+      $("toggle-medal-step").addEventListener("click", () => {
+        session.medalStep = session.medalStep === 46 ? 50 : 46;
+        saveSession();
+        renderInvestButtons();
+      });
+    }
+  }
+
+  function renderAll() {
+    const u = curUnit();
+    const spec = Specs.getMachineById(u.machineId);
+    const pg = Calc.getPersonalG(u);
+    const tg = Number(u.currentG) || 0;
+    const c = Calc.getCounts(u);
+    const fin = Calc.calcFinance(u, session);
+    const revBudo = Calc.calcReverseBudo(u, session);
+    const est = Calc.estimateSettings(u, estMode);
+    const totals = Calc.calcSessionTotals(session);
+
+    renderTabs();
+    renderInvestButtons();
+
+    // Form values
+    $("hall-select").value = u.hall;
+    $("hall-custom-wrap").classList.toggle("hidden", u.hall !== "その他");
+    $("hall-custom-input").value = u.hallCustom || "";
+    $("unit-no-input").value = u.unitNo || "";
+    $("machine-select").value = u.machineId;
+    $("start-g-input").value = u.startG || 0;
+    $("current-g-input").value = u.currentG || 0;
+    $("start-bb-input").value = u.startBb || 0;
+    $("start-rb-input").value = u.startRb || 0;
+    $("out-medals-input").value = u.currentMedals === "" ? "" : u.currentMedals;
+    $("setup-summary").textContent = `${u.hall} ${u.unitNo ? u.unitNo + "番台 " : ""}${spec.shortName}（総${tg}G / 個人${pg}G）`;
+
+    // Stats
+    $("st-personal-g").textContent = `${pg}G`;
+    $("st-comb").textContent = Calc.formatDenom(tg, c.grandTotal);
+    $("st-bb").textContent = `${c.myBb} (${u.soloBb}/${u.chBb})`;
+    $("st-rb").textContent = `${c.myRb} (${u.soloRb}/${u.chRb})`;
+    $("st-budo").textContent = Calc.formatDenom(pg, u.budo, 2);
+    $("st-budo-cnt").textContent = `${u.budo}回`;
+    $("st-cherry").textContent = Calc.formatDenom(pg, u.cherry, 2);
+    $("st-cherry-cnt").textContent = `${u.cherry}回`;
+    $("mr-note").textContent = spec.note ? `※ ${spec.note}` : "";
+    $("mr-note").classList.toggle("hidden", !spec.note);
+
+    // Thumb dock counters
+    ["soloBb", "chBb", "soloRb", "chRb", "rareBb"].forEach((k) => {
+      $("cnt-" + k).textContent = String(u[k] || 0);
+    });
+    $("budo-btn-sub").textContent = `${u.budo}回 / ${Calc.formatDenom(pg, u.budo, 2)}`;
+    $("cherry-btn-sub").textContent = `${u.cherry}回 (${Calc.formatDenom(pg, u.cherry, 1)})`;
+    $("cherry-btn").classList.toggle("prominent", Boolean(spec.bigCherryProminent));
+    $("toggle-piero-bell").checked = Boolean(u.showPieroBell);
+    $("minor-row").classList.toggle("hidden", !u.showPieroBell);
+    $("cnt-piero").textContent = String(u.piero || 0);
+    $("cnt-bell").textContent = String(u.bell || 0);
+
+    // Estimation bars
+    $("est-combined-btn").classList.toggle("active", estMode === "combined");
+    $("est-personal-btn").classList.toggle("active", estMode === "personal");
+    $("est-head").textContent = `最有力: 設定${est.bestSetting}（設定5・6合算 ${est.highProb.toFixed(1)}%） / 基準 ${est.baseG}G`;
+    $("est-bars").innerHTML = est.probs
+      .map((p, i) => {
+        const cls = i >= 4 ? "bar-fill high" : "bar-fill";
+        return `<div class="est-row"><span>S${i + 1}</span><div class="bar-bg"><div class="${cls}" style="width:${p.toFixed(1)}%"></div></div><span>${p.toFixed(1)}%</span></div>`;
+      })
+      .join("");
+
+    // Finance
+    $("fin-in").textContent = `投入: ${fin.investYenEq.toLocaleString()}円 (${fin.totalInMedals}枚)`;
+    const balCls = fin.balanceYen >= 0 ? "pos" : "neg";
+    const diffTxt = fin.diffMedals !== null ? ` (${fin.diffMedals >= 0 ? "+" : ""}${fin.diffMedals}枚)` : "";
+    $("fin-balance").innerHTML = `収支: <span class="${balCls}">${fin.balanceYen >= 0 ? "+" : ""}${fin.balanceYen.toLocaleString()}円</span>${diffTxt}`;
+    $("fin-rev-budo").textContent = revBudo ? `逆算ぶどう参考: 1/${revBudo.toFixed(2)}` : "逆算ぶどう参考: -";
+    $("session-total-bar").innerHTML = `本日トータル(${session.units.length}台): 投資 ${totals.totalInYenEq.toLocaleString()}円 / 収支 <span class="${totals.totalBalanceYen >= 0 ? "pos" : "neg"}">${totals.totalBalanceYen >= 0 ? "+" : ""}${totals.totalBalanceYen.toLocaleString()}円</span>`;
+
+    // Bonus history
+    const hist = (u.bonusHistory || []).slice(-10).reverse();
+    $("bonus-history").innerHTML = hist.length
+      ? hist.map((h) => `<li><span>${h.totalG}G (+${h.gap})</span><strong>${Calc.BONUS_LABELS[h.kind] || h.kind}</strong></li>`).join("")
+      : `<li class="muted"><span>まだ履歴がありません</span></li>`;
+
+    // Settings inputs
+    $("rate-select").value = session.rateId || "50_50";
+    $("lend-input").value = session.lendPer1k;
+    $("exch-input").value = session.exchPer1k;
+    $("memo-input").value = u.memo || "";
+    updateWakeLockBtn();
+  }
+
+  function openBonusModal(kind) {
+    pendingBonusKind = kind;
+    const u = curUnit();
+    numpadBuf = String(u.currentG || "");
+    $("bonus-modal-title").textContent = `${Calc.BONUS_LABELS[kind]} 入力`;
+    $("numpad-display").textContent = numpadBuf ? `${numpadBuf}G` : "-";
+    $("bonus-modal").classList.remove("hidden");
+  }
+
+  function closeBonusModal() {
+    pendingBonusKind = null;
+    numpadBuf = "";
+    $("bonus-modal").classList.add("hidden");
+  }
+
+  function bindEvents() {
+    $("budo-btn").addEventListener("click", () => {
+      Calc.applyCounter(curUnit(), "budo", 1);
+      saveSession();
+      flashEl($("budo-btn"));
+      renderAll();
+    });
+    $("cherry-btn").addEventListener("click", () => {
+      Calc.applyCounter(curUnit(), "cherry", 1);
+      saveSession();
+      flashEl($("cherry-btn"));
+      renderAll();
+    });
+    document.querySelectorAll("[data-counter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Calc.applyCounter(curUnit(), btn.dataset.counter, 1);
+        saveSession();
+        flashEl(btn);
+        renderAll();
+      });
+    });
+    $("undo-btn").addEventListener("click", () => {
+      const undone = Calc.undoLast(curUnit());
+      if (undone) {
+        saveSession();
+        showToast("1つ戻しました");
+        renderAll();
+      } else {
+        showToast("戻す操作がありません");
+      }
+    });
+
+    document.querySelectorAll("[data-bonus]").forEach((btn) => {
+      btn.addEventListener("click", () => openBonusModal(btn.dataset.bonus));
+    });
+
+    document.querySelectorAll("[data-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.key;
+        if (k === "clear") numpadBuf = "";
+        else if (k === "back") numpadBuf = numpadBuf.slice(0, -1);
+        else if (numpadBuf.length < 5) numpadBuf += k;
+        $("numpad-display").textContent = numpadBuf ? `${numpadBuf}G` : "-";
+      });
+    });
+    $("modal-ok-btn").addEventListener("click", () => {
+      if (!pendingBonusKind) return;
+      Calc.applyBonus(curUnit(), pendingBonusKind, numpadBuf || null);
+      saveSession();
+      closeBonusModal();
+      renderAll();
+    });
+    $("modal-skip-btn").addEventListener("click", () => {
+      if (!pendingBonusKind) return;
+      Calc.applyBonus(curUnit(), pendingBonusKind, null);
+      saveSession();
+      closeBonusModal();
+      renderAll();
+    });
+    $("modal-cancel-btn").addEventListener("click", closeBonusModal);
+
+    // Basic fields
+    $("hall-select").addEventListener("change", (e) => {
+      curUnit().hall = e.target.value;
+      saveSession();
+      renderAll();
+    });
+    $("hall-custom-input").addEventListener("input", (e) => {
+      curUnit().hallCustom = e.target.value;
+      saveSession();
+    });
+    $("unit-no-input").addEventListener("input", (e) => {
+      curUnit().unitNo = e.target.value;
+      saveSession();
+      $("setup-summary").textContent = `${curUnit().hall} ${curUnit().unitNo ? curUnit().unitNo + "番台 " : ""}${Specs.getMachineById(curUnit().machineId).shortName}`;
+    });
+    $("machine-select").addEventListener("change", (e) => {
+      curUnit().machineId = e.target.value;
+      saveSession();
+      renderAll();
+    });
+    ["start-g-input", "current-g-input", "start-bb-input", "start-rb-input"].forEach((id) => {
+      const map = {
+        "start-g-input": "startG",
+        "current-g-input": "currentG",
+        "start-bb-input": "startBb",
+        "start-rb-input": "startRb",
+      };
+      $(id).addEventListener("change", (e) => {
+        curUnit()[map[id]] = Math.max(0, Number(e.target.value) || 0);
+        saveSession();
+        renderAll();
+      });
+    });
+    $("out-medals-input").addEventListener("input", (e) => {
+      curUnit().currentMedals = e.target.value === "" ? "" : Math.max(0, Number(e.target.value) || 0);
+      saveSession();
+      renderAll();
+    });
+    $("toggle-piero-bell").addEventListener("change", (e) => {
+      curUnit().showPieroBell = e.target.checked;
+      saveSession();
+      renderAll();
+    });
+
+    $("est-combined-btn").addEventListener("click", () => { estMode = "combined"; renderAll(); });
+    $("est-personal-btn").addEventListener("click", () => { estMode = "personal"; renderAll(); });
+    $("inv-cash-btn").addEventListener("click", () => { session.investMode = "cash"; saveSession(); renderInvestButtons(); });
+    $("inv-medal-btn").addEventListener("click", () => { session.investMode = "medal"; saveSession(); renderInvestButtons(); });
+
+    $("copy-mid-btn").addEventListener("click", () => copyText(Calc.formatMidSessionCopy(curUnit(), session), "途中相談テキスト"));
+    $("copy-end-btn").addEventListener("click", () => copyText(Calc.formatEndSessionCopy(session), "終了ログ"));
+    $("wakelock-btn").addEventListener("click", toggleWakeLock);
+
+    // Settings modal
+    $("settings-btn").addEventListener("click", () => $("settings-modal").classList.remove("hidden"));
+    $("settings-close-btn").addEventListener("click", () => $("settings-modal").classList.add("hidden"));
+    $("rate-select").addEventListener("change", (e) => {
+      const rp = Specs.RATE_PRESETS.find((r) => r.id === e.target.value);
+      if (rp) {
+        session.rateId = rp.id;
+        session.lendPer1k = rp.lendPer1k;
+        session.exchPer1k = rp.exchPer1k;
+        saveSession();
+        renderAll();
+      }
+    });
+    $("lend-input").addEventListener("change", (e) => {
+      session.lendPer1k = Math.max(1, Number(e.target.value) || 50);
+      saveSession();
+      renderAll();
+    });
+    $("exch-input").addEventListener("change", (e) => {
+      session.exchPer1k = Math.max(1, Number(e.target.value) || 50);
+      saveSession();
+      renderAll();
+    });
+    $("memo-input").addEventListener("input", (e) => {
+      curUnit().memo = e.target.value;
+      saveSession();
+    });
+    $("export-json-btn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(session, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `juggler-session-${session.date}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast("JSONを書き出しました");
+    });
+    $("reset-day-btn").addEventListener("click", () => {
+      if (!confirm("本日の全データをリセットしますか？")) return;
+      session = Calc.createEmptySession();
+      saveSession();
+      $("settings-modal").classList.add("hidden");
+      renderAll();
+      showToast("データをリセットしました");
+    });
+  }
+
+  function registerSW() {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  }
+
+  initSelects();
+  bindEvents();
+  renderAll();
+  registerSW();
+})();

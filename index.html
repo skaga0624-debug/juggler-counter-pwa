@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ジャグ判別">
+  <title>ジャグラー実戦カウンター</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div id="unit-tabs" class="unit-tabs"></div>
+    <div class="topbar-actions">
+      <button id="wakelock-btn" class="icon-btn" type="button" title="スリープ防止">☀️</button>
+      <button id="settings-btn" class="icon-btn" type="button" title="設定・データ">⚙️</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <details id="setup-panel" class="card" open>
+      <summary id="setup-summary" class="card-summary">台情報・後ヅモ設定</summary>
+      <div class="form-grid">
+        <label>ホール
+          <select id="hall-select"></select>
+        </label>
+        <label>台番
+          <input id="unit-no-input" type="text" inputmode="numeric" placeholder="例: 738">
+        </label>
+        <label class="span-2">機種（ガリぞう氏確定値9機種）
+          <select id="machine-select"></select>
+        </label>
+        <label id="hall-custom-wrap" class="span-2 hidden">ホール名（自由入力）
+          <input id="hall-custom-input" type="text" placeholder="ホール名を入力">
+        </label>
+        <label>開始G
+          <input id="start-g-input" type="number" inputmode="numeric" min="0">
+        </label>
+        <label>現在総G
+          <input id="current-g-input" type="number" inputmode="numeric" min="0">
+        </label>
+        <label>開始BB
+          <input id="start-bb-input" type="number" inputmode="numeric" min="0">
+        </label>
+        <label>開始RB
+          <input id="start-rb-input" type="number" inputmode="numeric" min="0">
+        </label>
+      </div>
+    </details>
+
+    <section class="card stats-card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-lbl">個人G</span>
+          <strong id="st-personal-g">0G</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-lbl">合算(全体)</span>
+          <strong id="st-comb">-</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-lbl">BB(単/チェ)</span>
+          <strong id="st-bb">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-lbl">RB(単/チェ)</span>
+          <strong id="st-rb">0</strong>
+        </div>
+        <div class="stat-box accent-purple">
+          <span class="stat-lbl">ぶどう</span>
+          <strong id="st-budo">-</strong>
+          <small id="st-budo-cnt">0回</small>
+        </div>
+        <div class="stat-box accent-red">
+          <span class="stat-lbl">非重複チェ</span>
+          <strong id="st-cherry">-</strong>
+          <small id="st-cherry-cnt">0回</small>
+        </div>
+      </div>
+      <div id="mr-note" class="warn-note hidden"></div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2 class="sec-title">リアルタイム設定推測</h2>
+        <div class="seg-toggle">
+          <button id="est-combined-btn" class="seg-btn active" type="button">総合</button>
+          <button id="est-personal-btn" class="seg-btn" type="button">個人</button>
+        </div>
+      </div>
+      <div id="est-head" class="est-head"></div>
+      <div id="est-bars" class="est-bars"></div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2 class="sec-title">投資・回収・収支</h2>
+        <div class="seg-toggle">
+          <button id="inv-cash-btn" class="seg-btn active" type="button">現金</button>
+          <button id="inv-medal-btn" class="seg-btn" type="button">貯メダル</button>
+        </div>
+      </div>
+      <div id="inv-buttons" class="inv-btn-row"></div>
+      <div class="form-grid" style="margin-top:8px;">
+        <label>現在持ちメダル（枚）
+          <input id="out-medals-input" type="number" inputmode="numeric" min="0" placeholder="未入力">
+        </label>
+        <div class="finance-summary">
+          <div id="fin-in">投入: 0円 (0枚)</div>
+          <div id="fin-balance">収支: 0円</div>
+          <div id="fin-rev-budo" class="muted">逆算ぶどう: -</div>
+        </div>
+      </div>
+      <div id="session-total-bar" class="session-total"></div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2 class="sec-title">Gemini相談コピー</h2>
+      </div>
+      <div class="copy-row">
+        <button id="copy-mid-btn" class="copy-btn primary" type="button">📋 途中相談コピー</button>
+        <button id="copy-end-btn" class="copy-btn" type="button">🏁 終了ログコピー</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2 class="sec-title">ボーナス履歴（直近）</h2>
+        <label class="inline-chk"><input id="toggle-piero-bell" type="checkbox"> ピエロ/ベル</label>
+      </div>
+      <ul id="bonus-history" class="hist-list"></ul>
+    </section>
+  </main>
+
+  <!-- Sticky bottom thumb zone -->
+  <footer class="thumb-dock">
+    <div class="bonus-row">
+      <button class="b-btn bb" data-bonus="soloBb" type="button">単独BB<span id="cnt-soloBb">0</span></button>
+      <button class="b-btn bb" data-bonus="chBb" type="button">チェBB<span id="cnt-chBb">0</span></button>
+      <button class="b-btn rb" data-bonus="soloRb" type="button">単独RB<span id="cnt-soloRb">0</span></button>
+      <button class="b-btn rb" data-bonus="chRb" type="button">チェRB<span id="cnt-chRb">0</span></button>
+      <button class="b-btn rare" data-bonus="rareBb" type="button">レア<span id="cnt-rareBb">0</span></button>
+    </div>
+
+    <div id="minor-row" class="minor-row hidden">
+      <button class="m-btn" data-counter="piero" type="button">ピエロ +1 (<span id="cnt-piero">0</span>)</button>
+      <button class="m-btn" data-counter="bell" type="button">ベル +1 (<span id="cnt-bell">0</span>)</button>
+    </div>
+
+    <div class="main-tap-row">
+      <button id="budo-btn" class="budo-btn" type="button">
+        <span class="budo-main">ぶどう +1</span>
+        <span id="budo-btn-sub" class="budo-sub">0回 / -</span>
+      </button>
+      <div class="side-stack">
+        <button id="cherry-btn" class="cherry-btn" type="button">
+          <span>チェリー +1</span>
+          <small id="cherry-btn-sub">0回</small>
+        </button>
+        <button id="undo-btn" class="undo-btn" type="button">↩ 1つ戻す</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bonus Tenkey Modal -->
+  <div id="bonus-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div id="bonus-modal-title" class="modal-title">ボーナス入力</div>
+      <div class="modal-sub">当選時の現在総G数（任意）</div>
+      <div id="numpad-display" class="numpad-display"></div>
+      <div class="numpad-grid">
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="clear">C</button>
+        <button type="button" data-key="0">0</button>
+        <button type="button" data-key="back">⌫</button>
+      </div>
+      <div class="modal-actions">
+        <button id="modal-skip-btn" type="button" class="btn-secondary">スキップして+1</button>
+        <button id="modal-ok-btn" type="button" class="btn-primary">G数で記録</button>
+      </div>
+      <button id="modal-cancel-btn" type="button" class="btn-link">キャンセル</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-title">設定・データ管理</div>
+      <div class="form-grid">
+        <label class="span-2">交換率プリセット
+          <select id="rate-select"></select>
+        </label>
+        <label>1k貸出枚数
+          <input id="lend-input" type="number" inputmode="numeric" min="1">
+        </label>
+        <label>1k交換枚数
+          <input id="exch-input" type="number" inputmode="numeric" min="1">
+        </label>
+        <label class="span-2">メモ
+          <input id="memo-input" type="text" placeholder="根拠・周囲状況など">
+        </label>
+      </div>
+      <div class="modal-actions" style="margin-top:12px;">
+        <button id="export-json-btn" type="button" class="btn-secondary">JSON書き出し</button>
+        <button id="reset-day-btn" type="button" class="btn-danger">本日リセット</button>
+      </div>
+      <button id="settings-close-btn" type="button" class="btn-primary" style="width:100%;margin-top:10px;">閉じる</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./js/specs.js"></script>
+  <script src="./js/calc.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
