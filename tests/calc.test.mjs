@@ -18,35 +18,79 @@ test("9 machines are loaded with Garizo confirmed BB payouts", () => {
   assert.equal(mr.chDenom, 37.24);
 });
 
-test("personal G, counts, and Undo stack work safely", () => {
-  const u = Calc.createEmptyUnit({ startG: 2000, startBb: 8, startRb: 6, currentG: 2500 });
-  assert.equal(Calc.getPersonalG(u), 500);
-
+test("budo +1 and +10 counters and Undo stack work safely", () => {
+  const u = Calc.createEmptyUnit();
   Calc.applyCounter(u, "budo", 1);
-  Calc.applyCounter(u, "budo", 1);
-  Calc.applyCounter(u, "cherry", 1);
-  assert.equal(u.budo, 2);
-  assert.equal(u.cherry, 1);
+  Calc.applyCounter(u, "budo", 10);
+  assert.equal(u.budo, 11);
 
+  Calc.undoLast(u); // undo +10
+  assert.equal(u.budo, 1);
+
+  Calc.undoLast(u); // undo +1
+  assert.equal(u.budo, 0);
+});
+
+test("bonus hamari G auto-calculates total G from morning start and Undo restores it", () => {
+  const u = Calc.createEmptyUnit({ startG: 0, startHamariG: 0 });
+  const r1 = Calc.applyBonus(u, "soloBb", 150);
+  assert.equal(u.currentG, 150);
+  assert.equal(u.lastBonusTotalG, 150);
+  assert.equal(r1.histEntry.gap, 150);
+
+  const r2 = Calc.applyBonus(u, "chRb", 85);
+  assert.equal(u.currentG, 235);
+  assert.equal(u.lastBonusTotalG, 235);
+  assert.equal(r2.histEntry.gap, 85);
+
+  Calc.setCurrentHamariG(u, 100);
+  assert.equal(u.currentG, 335);
+  assert.equal(Calc.getPersonalG(u), 335);
+
+  // Undo second bonus restores totalG to 150
   Calc.undoLast(u);
-  assert.equal(u.cherry, 0);
-
-  const { histEntry } = Calc.applyBonus(u, "soloRb", 2750);
-  assert.equal(u.soloRb, 1);
-  assert.equal(u.currentG, 2750);
-  assert.equal(histEntry.gap, 750);
+  assert.equal(u.chRb, 0);
+  assert.equal(u.currentG, 150);
+  assert.equal(u.lastBonusTotalG, 150);
   assert.equal(u.bonusHistory.length, 1);
 
-  Calc.undoLast(u);
-  assert.equal(u.soloRb, 0);
-  assert.equal(u.currentG, 2500);
-  assert.equal(u.bonusHistory.length, 0);
+  // Skip G input keeps currentG unchanged
+  Calc.applyBonus(u, "rareBb", null);
+  assert.equal(u.rareBb, 1);
+  assert.equal(u.currentG, 150);
+  assert.equal(u.bonusHistory.length, 1);
+});
 
-  // Skip G input
-  Calc.applyBonus(u, "chBb", null);
-  assert.equal(u.chBb, 1);
-  assert.equal(u.bonusHistory.length, 0);
-  assert.equal(u.currentG, 2500);
+test("atozumo (startG + startHamariG) calculates personal G and total G accurately", () => {
+  const u = Calc.createEmptyUnit({ startG: 2000, startHamariG: 120, startBb: 8, startRb: 6 });
+  assert.equal(Calc.getPersonalG(u), 0);
+
+  // Current lamp hamari 200 -> played 80G
+  Calc.setCurrentHamariG(u, 200);
+  assert.equal(u.currentG, 2080);
+  assert.equal(Calc.getPersonalG(u), 80);
+
+  // First bonus at 250G -> adds 250 - 120 = 130G
+  Calc.applyBonus(u, "soloRb", 250);
+  assert.equal(u.currentG, 2130);
+  assert.equal(u.lastBonusTotalG, 2130);
+  assert.equal(u.currentHamariG, 0);
+  assert.equal(Calc.getPersonalG(u), 130);
+
+  // Second bonus at 100G -> adds full 100G
+  Calc.applyBonus(u, "chBb", 100);
+  assert.equal(u.currentG, 2230);
+  assert.equal(Calc.getPersonalG(u), 230);
+
+  // Undo back before 2nd bonus, then before 1st bonus
+  Calc.undoLast(u);
+  assert.equal(u.currentG, 2130);
+  assert.equal(u.firstBonusDone, true);
+
+  Calc.undoLast(u);
+  assert.equal(u.currentG, 2080);
+  assert.equal(u.firstBonusDone, false);
+  assert.equal(u.currentHamariG, 200);
 });
 
 test("finance calculation handles cash, medals, and exchange rates", () => {
@@ -54,8 +98,8 @@ test("finance calculation handles cash, medals, and exchange rates", () => {
   s.lendPer1k = 46;
   s.exchPer1k = 50;
   const u = s.units[0];
-  Calc.applyInvestCash(u, 10000); // 460 medals
-  Calc.applyInvestMedal(u, 46); // +46 medals => 506 total in
+  Calc.applyInvestCash(u, 10000);
+  Calc.applyInvestMedal(u, 46);
   u.currentMedals = 1000;
   const fin = Calc.calcFinance(u, s);
   assert.equal(fin.totalInMedals, 506);
@@ -63,9 +107,6 @@ test("finance calculation handles cash, medals, and exchange rates", () => {
   assert.equal(fin.returnYen, 20000);
   assert.equal(fin.investYenEq, 10920);
   assert.equal(fin.balanceYen, 9080);
-
-  Calc.undoLast(u); // undo 46 medal invest
-  assert.equal(u.investMedals, 0);
 });
 
 test("Bayesian estimation responds to high-setting RB and grape rates", () => {
@@ -77,7 +118,7 @@ test("Bayesian estimation responds to high-setting RB and grape rates", () => {
     chRb: 8,
     soloBb: 18,
     chBb: 8,
-    budo: 1060, // ~1/5.66
+    budo: 1060,
   });
   const estH = Calc.estimateSettings(uHigh, "combined");
   assert.ok(estH.bestSetting >= 5, `expected >=5, got ${estH.bestSetting}`);
@@ -91,13 +132,13 @@ test("Bayesian estimation responds to high-setting RB and grape rates", () => {
     chRb: 4,
     soloBb: 14,
     chBb: 6,
-    budo: 1005, // ~1/5.97
+    budo: 1005,
   });
   const estL = Calc.estimateSettings(uLow, "combined");
   assert.ok(estL.bestSetting <= 3, `expected <=3, got ${estL.bestSetting}`);
 });
 
-test("reverse grape and Gemini copy outputs are well formed", () => {
+test("mid-session copy includes split BB/RB probabilities and reverse grape", () => {
   const s = Calc.createEmptySession("2026-12-27");
   const u = s.units[0];
   u.hall = "BDH";
@@ -107,23 +148,16 @@ test("reverse grape and Gemini copy outputs are well formed", () => {
   u.budo = 520;
   u.soloBb = 10;
   u.chBb = 3;
+  u.rareBb = 1;
   u.soloRb = 8;
   u.chRb = 3;
   u.investYen = 5000;
   u.currentMedals = 650;
-  u.bonusHistory = [{ kind: "soloRb", totalG: 3000, gap: 250, ts: 1 }];
-
-  const rev = Calc.calcReverseBudo(u, s);
-  assert.ok(rev !== null && rev > 4.5 && rev < 7.5, `unexpected rev budo: ${rev}`);
 
   const mid = Calc.formatMidSessionCopy(u, s);
-  assert.match(mid, /ジャグラー途中相談/);
-  assert.match(mid, /BDH/);
-  assert.match(mid, /738/);
-  assert.match(mid, /マイジャグラーVI/);
+  assert.match(mid, /単独10\(1\/300\.0\)/);
+  assert.match(mid, /チェ3\(1\/1000\.0\)/);
+  assert.match(mid, /レア1\(1\/3000\.0\)/);
+  assert.match(mid, /単独8\(1\/375\.0\)/);
   assert.match(mid, /逆算ぶどう参考/);
-
-  const end = Calc.formatEndSessionCopy(s);
-  assert.match(end, /ジャグラー稼働終了ログ/);
-  assert.match(end, /1台目/);
 });

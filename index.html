@@ -41,7 +41,13 @@
         <label>開始G
           <input id="start-g-input" type="number" inputmode="numeric" min="0">
         </label>
-        <label>現在総G
+        <label>開始時ハマりG
+          <input id="start-hamari-input" type="number" inputmode="numeric" min="0" placeholder="0">
+        </label>
+        <label>現在のハマりG（未当選）
+          <input id="current-hamari-input" type="number" inputmode="numeric" min="0" placeholder="0">
+        </label>
+        <label>現在総G（自動/直接編集）
           <input id="current-g-input" type="number" inputmode="numeric" min="0">
         </label>
         <label>開始BB
@@ -64,12 +70,14 @@
           <strong id="st-comb">-</strong>
         </div>
         <div class="stat-box">
-          <span class="stat-lbl">BB(単/チェ)</span>
+          <span class="stat-lbl">BB(個人)</span>
           <strong id="st-bb">0</strong>
+          <small id="st-bb-rate">-</small>
         </div>
         <div class="stat-box">
-          <span class="stat-lbl">RB(単/チェ)</span>
+          <span class="stat-lbl">RB(個人)</span>
           <strong id="st-rb">0</strong>
+          <small id="st-rb-rate">-</small>
         </div>
         <div class="stat-box accent-purple">
           <span class="stat-lbl">ぶどう</span>
@@ -82,6 +90,7 @@
           <small id="st-cherry-cnt">0回</small>
         </div>
       </div>
+      <div id="split-probs" class="split-probs-grid"></div>
       <div id="mr-note" class="warn-note hidden"></div>
     </section>
 
@@ -95,6 +104,7 @@
       </div>
       <div id="est-head" class="est-head"></div>
       <div id="est-bars" class="est-bars"></div>
+      <div id="est-split-note" class="est-split-note"></div>
     </section>
 
     <section class="card">
@@ -154,10 +164,16 @@
     </div>
 
     <div class="main-tap-row">
-      <button id="budo-btn" class="budo-btn" type="button">
-        <span class="budo-main">ぶどう +1</span>
-        <span id="budo-btn-sub" class="budo-sub">0回 / -</span>
-      </button>
+      <div class="budo-group">
+        <button id="budo-btn" class="budo-btn" type="button">
+          <span class="budo-main">ぶどう +1</span>
+          <span id="budo-btn-sub" class="budo-sub">0回 / -</span>
+        </button>
+        <button id="budo-10-btn" class="budo-10-btn" type="button" title="ぶどう10回加算">
+          <span>+10</span>
+          <small>まとめ</small>
+        </button>
+      </div>
       <div class="side-stack">
         <button id="cherry-btn" class="cherry-btn" type="button">
           <span>チェリー +1</span>
@@ -172,7 +188,7 @@
   <div id="bonus-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <div id="bonus-modal-title" class="modal-title">ボーナス入力</div>
-      <div class="modal-sub">当選時の現在総G数（任意）</div>
+      <div class="modal-sub">当選時の現在G数（前回からのハマりG・総Gへ自動加算）</div>
       <div id="numpad-display" class="numpad-display"></div>
       <div class="numpad-grid">
         <button type="button" data-key="7">7</button>

@@ -188,7 +188,7 @@
   }
 
   function renderAll() {
-    const u = curUnit();
+    const u = Calc.ensureUnitDefaults(curUnit());
     const spec = Specs.getMachineById(u.machineId);
     const pg = Calc.getPersonalG(u);
     const tg = Number(u.currentG) || 0;
@@ -208,6 +208,8 @@
     $("unit-no-input").value = u.unitNo || "";
     $("machine-select").value = u.machineId;
     $("start-g-input").value = u.startG || 0;
+    $("start-hamari-input").value = u.startHamariG || 0;
+    $("current-hamari-input").value = u.currentHamariG || 0;
     $("current-g-input").value = u.currentG || 0;
     $("start-bb-input").value = u.startBb || 0;
     $("start-rb-input").value = u.startRb || 0;
@@ -217,12 +219,23 @@
     // Stats
     $("st-personal-g").textContent = `${pg}G`;
     $("st-comb").textContent = Calc.formatDenom(tg, c.grandTotal);
-    $("st-bb").textContent = `${c.myBb} (${u.soloBb}/${u.chBb})`;
-    $("st-rb").textContent = `${c.myRb} (${u.soloRb}/${u.chRb})`;
+    $("st-bb").textContent = `${c.myBb}回`;
+    $("st-bb-rate").textContent = Calc.formatDenom(pg, c.myBb, 1);
+    $("st-rb").textContent = `${c.myRb}回`;
+    $("st-rb-rate").textContent = Calc.formatDenom(pg, c.myRb, 1);
     $("st-budo").textContent = Calc.formatDenom(pg, u.budo, 2);
     $("st-budo-cnt").textContent = `${u.budo}回`;
     $("st-cherry").textContent = Calc.formatDenom(pg, u.cherry, 2);
     $("st-cherry-cnt").textContent = `${u.cherry}回`;
+    $("split-probs").innerHTML = [
+      ["単独BB", u.soloBb || 0, "bb"],
+      ["チェBB", u.chBb || 0, "bb"],
+      ["レアBB", u.rareBb || 0, "bb"],
+      ["単独RB", u.soloRb || 0, "rb"],
+      ["チェRB", u.chRb || 0, "rb"],
+    ].map(([lbl, cnt, cls]) =>
+      `<div class="sp-cell ${cls}"><span class="sp-lbl">${lbl}</span><strong>${cnt}</strong><span>${Calc.formatDenom(pg, cnt, 1)}</span></div>`
+    ).join("");
     $("mr-note").textContent = spec.note ? `※ ${spec.note}` : "";
     $("mr-note").classList.toggle("hidden", !spec.note);
 
@@ -248,6 +261,8 @@
         return `<div class="est-row"><span>S${i + 1}</span><div class="bar-bg"><div class="${cls}" style="width:${p.toFixed(1)}%"></div></div><span>${p.toFixed(1)}%</span></div>`;
       })
       .join("");
+    $("est-split-note").textContent =
+      `個人内訳: 単独BB ${u.soloBb || 0}(${Calc.formatDenom(pg, u.soloBb, 1)}) / チェBB ${u.chBb || 0}(${Calc.formatDenom(pg, u.chBb, 1)}) / レアBB ${u.rareBb || 0}(${Calc.formatDenom(pg, u.rareBb, 1)})｜単独RB ${u.soloRb || 0}(${Calc.formatDenom(pg, u.soloRb, 1)}) / チェRB ${u.chRb || 0}(${Calc.formatDenom(pg, u.chRb, 1)})`;
 
     // Finance
     $("fin-in").textContent = `投入: ${fin.investYenEq.toLocaleString()}円 (${fin.totalInMedals}枚)`;
@@ -273,8 +288,8 @@
 
   function openBonusModal(kind) {
     pendingBonusKind = kind;
-    const u = curUnit();
-    numpadBuf = String(u.currentG || "");
+    const u = Calc.ensureUnitDefaults(curUnit());
+    numpadBuf = u.currentHamariG > 0 ? String(u.currentHamariG) : "";
     $("bonus-modal-title").textContent = `${Calc.BONUS_LABELS[kind]} 入力`;
     $("numpad-display").textContent = numpadBuf ? `${numpadBuf}G` : "-";
     $("bonus-modal").classList.remove("hidden");
@@ -291,6 +306,13 @@
       Calc.applyCounter(curUnit(), "budo", 1);
       saveSession();
       flashEl($("budo-btn"));
+      renderAll();
+    });
+    $("budo-10-btn").addEventListener("click", () => {
+      Calc.applyCounter(curUnit(), "budo", 10);
+      saveSession();
+      flashEl($("budo-10-btn"));
+      showToast("ぶどう +10");
       renderAll();
     });
     $("cherry-btn").addEventListener("click", () => {
@@ -367,13 +389,39 @@
       saveSession();
       renderAll();
     });
-    ["start-g-input", "current-g-input", "start-bb-input", "start-rb-input"].forEach((id) => {
-      const map = {
-        "start-g-input": "startG",
-        "current-g-input": "currentG",
-        "start-bb-input": "startBb",
-        "start-rb-input": "startRb",
-      };
+    $("start-g-input").addEventListener("change", (e) => {
+      const u = Calc.ensureUnitDefaults(curUnit());
+      const v = Math.max(0, Number(e.target.value) || 0);
+      u.startG = v;
+      if (!u.firstBonusDone) {
+        u.lastBonusTotalG = v;
+        Calc.syncTotalGFromHamari(u);
+      }
+      saveSession();
+      renderAll();
+    });
+    $("start-hamari-input").addEventListener("change", (e) => {
+      const u = Calc.ensureUnitDefaults(curUnit());
+      u.startHamariG = Math.max(0, Number(e.target.value) || 0);
+      if (!u.firstBonusDone) {
+        u.currentHamariG = Math.max(u.currentHamariG, u.startHamariG);
+        Calc.syncTotalGFromHamari(u);
+      }
+      saveSession();
+      renderAll();
+    });
+    $("current-hamari-input").addEventListener("change", (e) => {
+      Calc.setCurrentHamariG(curUnit(), e.target.value);
+      saveSession();
+      renderAll();
+    });
+    $("current-g-input").addEventListener("change", (e) => {
+      Calc.setDirectTotalG(curUnit(), e.target.value);
+      saveSession();
+      renderAll();
+    });
+    ["start-bb-input", "start-rb-input"].forEach((id) => {
+      const map = { "start-bb-input": "startBb", "start-rb-input": "startRb" };
       $(id).addEventListener("change", (e) => {
         curUnit()[map[id]] = Math.max(0, Number(e.target.value) || 0);
         saveSession();

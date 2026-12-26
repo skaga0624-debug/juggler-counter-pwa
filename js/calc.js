@@ -9,16 +9,23 @@
 
   function createEmptyUnit(overrides) {
     const o = overrides || {};
+    const startG = Number(o.startG) || 0;
+    const startHamariG = Number(o.startHamariG) || 0;
+    const currentG = o.currentG !== undefined ? Number(o.currentG) || 0 : startG;
     return {
       id: o.id || "u_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
       hall: o.hall || "BDH",
       hallCustom: o.hallCustom || "",
       unitNo: o.unitNo || "",
       machineId: o.machineId || "my_vi",
-      startG: Number(o.startG) || 0,
+      startG,
+      startHamariG,
       startBb: Number(o.startBb) || 0,
       startRb: Number(o.startRb) || 0,
-      currentG: Number(o.currentG) || Number(o.startG) || 0,
+      currentG,
+      lastBonusTotalG: o.lastBonusTotalG !== undefined ? Number(o.lastBonusTotalG) || 0 : currentG,
+      currentHamariG: o.currentHamariG !== undefined ? Number(o.currentHamariG) || 0 : startHamariG,
+      firstBonusDone: Boolean(o.firstBonusDone),
       budo: Number(o.budo) || 0,
       cherry: Number(o.cherry) || 0,
       piero: Number(o.piero) || 0,
@@ -217,29 +224,81 @@
     return u;
   }
 
+  function ensureUnitDefaults(u) {
+    if (u.startHamariG === undefined) u.startHamariG = 0;
+    if (u.lastBonusTotalG === undefined) u.lastBonusTotalG = Number(u.currentG) || Number(u.startG) || 0;
+    if (u.currentHamariG === undefined) u.currentHamariG = 0;
+    if (u.firstBonusDone === undefined) {
+      const c = getCounts(u);
+      u.firstBonusDone = c.myTotal > 0;
+    }
+    return u;
+  }
+
+  function syncTotalGFromHamari(u) {
+    ensureUnitDefaults(u);
+    const base = Number(u.lastBonusTotalG) || 0;
+    const h = Math.max(0, Number(u.currentHamariG) || 0);
+    const offset = !u.firstBonusDone ? Math.max(0, Number(u.startHamariG) || 0) : 0;
+    const added = Math.max(0, h - offset);
+    u.currentG = base + added;
+    return u.currentG;
+  }
+
+  function setCurrentHamariG(u, hamariG) {
+    ensureUnitDefaults(u);
+    u.currentHamariG = Math.max(0, Number(hamariG) || 0);
+    return syncTotalGFromHamari(u);
+  }
+
+  function setDirectTotalG(u, totalG) {
+    ensureUnitDefaults(u);
+    const tg = Math.max(0, Number(totalG) || 0);
+    u.currentG = tg;
+    u.lastBonusTotalG = tg;
+    u.currentHamariG = 0;
+    u.firstBonusDone = true;
+    return tg;
+  }
+
   // kind: "soloBb" | "chBb" | "rareBb" | "soloRb" | "chRb"
-  function applyBonus(u, kind, hitG) {
+  // hamariG: data-lamp current games since last bonus (optional; null/"" skips G update)
+  function applyBonus(u, kind, hamariG) {
+    ensureUnitDefaults(u);
     const prevCurrentG = Number(u.currentG) || 0;
-    const lastHistG = u.bonusHistory && u.bonusHistory.length
-      ? u.bonusHistory[u.bonusHistory.length - 1].totalG
-      : Number(u.startG) || 0;
-    const parsedHitG = hitG !== null && hitG !== undefined && hitG !== "" ? Number(hitG) : null;
-    const hasG = parsedHitG !== null && !Number.isNaN(parsedHitG) && parsedHitG >= 0;
+    const prevLastBonusTotalG = Number(u.lastBonusTotalG) || 0;
+    const prevCurrentHamariG = Number(u.currentHamariG) || 0;
+    const prevFirstBonusDone = Boolean(u.firstBonusDone);
+
+    const parsedG = hamariG !== null && hamariG !== undefined && hamariG !== "" ? Number(hamariG) : null;
+    const hasG = parsedG !== null && !Number.isNaN(parsedG) && parsedG >= 0;
 
     u[kind] = (Number(u[kind]) || 0) + 1;
     let histEntry = null;
     if (hasG) {
-      const gap = Math.max(0, parsedHitG - lastHistG);
-      histEntry = { kind, totalG: parsedHitG, gap, ts: Date.now() };
+      const startOffset = !prevFirstBonusDone ? Math.max(0, Number(u.startHamariG) || 0) : 0;
+      const addedG = Math.max(0, parsedG - startOffset);
+      const newTotalG = prevLastBonusTotalG + addedG;
+      u.lastBonusTotalG = newTotalG;
+      u.currentG = newTotalG;
+      u.currentHamariG = 0;
+      u.firstBonusDone = true;
+      histEntry = {
+        kind,
+        totalG: newTotalG,
+        gap: parsedG,
+        addedG,
+        ts: Date.now(),
+      };
       u.bonusHistory.push(histEntry);
-      if (parsedHitG > prevCurrentG) {
-        u.currentG = parsedHitG;
-      }
     }
     pushUndo(u, {
       type: "bonus",
       kind,
       prevCurrentG,
+      prevLastBonusTotalG,
+      prevCurrentHamariG,
+      prevFirstBonusDone,
       addedHistory: Boolean(histEntry),
     });
     return { unit: u, histEntry };
@@ -260,6 +319,9 @@
         u.bonusHistory.pop();
       }
       u.currentG = last.prevCurrentG;
+      if (last.prevLastBonusTotalG !== undefined) u.lastBonusTotalG = last.prevLastBonusTotalG;
+      if (last.prevCurrentHamariG !== undefined) u.currentHamariG = last.prevCurrentHamariG;
+      if (last.prevFirstBonusDone !== undefined) u.firstBonusDone = last.prevFirstBonusDone;
     }
     return last;
   }
@@ -310,7 +372,7 @@
       `ホール: ${hall} / 台番: ${u.unitNo || "未入力"} / 機種: ${spec.name}`,
       `総G: ${tg}G (開始 ${u.startG}G / 個人 ${pg}G)`,
       `全体: BB${c.totalBb}(${formatDenom(tg, c.totalBb)}) RB${c.totalRb}(${formatDenom(tg, c.totalRb)}) 合算${formatDenom(tg, c.grandTotal)}`,
-      `個人: BB${c.myBb}(${formatDenom(pg, c.myBb)}) [単独${u.soloBb}/チェ${u.chBb}/レア${u.rareBb}]`,
+      `個人: BB${c.myBb}(${formatDenom(pg, c.myBb)}) [単独${u.soloBb}(${formatDenom(pg, u.soloBb)})/チェ${u.chBb}(${formatDenom(pg, u.chBb)})/レア${u.rareBb}(${formatDenom(pg, u.rareBb)})]`,
       `個人RB: ${c.myRb}(${formatDenom(pg, c.myRb)}) [単独${u.soloRb}(${formatDenom(pg, u.soloRb)})/チェ${u.chRb}(${formatDenom(pg, u.chRb)})]`,
       `小役: ぶどう${u.budo}(${formatDenom(pg, u.budo, 2)}) / 非重複チェ${u.cherry}(${formatDenom(pg, u.cherry, 2)})`,
       `投資: 現金${u.investYen.toLocaleString()}円 / 貯メダル${u.investMedals}枚 (総投入${fin.totalInMedals}枚)`,
@@ -353,6 +415,10 @@
   return {
     createEmptyUnit,
     createEmptySession,
+    ensureUnitDefaults,
+    syncTotalGFromHamari,
+    setCurrentHamariG,
+    setDirectTotalG,
     getPersonalG,
     getCounts,
     formatDenom,

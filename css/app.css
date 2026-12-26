@@ -111,6 +111,25 @@ input, select {
 .accent-purple { border-color: rgba(168, 85, 247, 0.55); }
 .accent-red { border-color: rgba(244, 63, 94, 0.55); }
 .warn-note { margin-top: 6px; font-size: 0.72rem; color: var(--amber); }
+.split-probs-grid {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.sp-cell {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 2px;
+  text-align: center;
+  font-size: 0.65rem;
+}
+.sp-cell .sp-lbl { display: block; color: var(--muted); font-size: 0.6rem; }
+.sp-cell strong { display: block; font-size: 0.72rem; margin-top: 1px; }
+.sp-cell.bb { border-color: rgba(239, 68, 68, 0.45); }
+.sp-cell.rb { border-color: rgba(96, 165, 250, 0.45); }
+.est-split-note { margin-top: 6px; font-size: 0.72rem; color: var(--muted); line-height: 1.4; }
 
 .seg-toggle { display: flex; background: var(--card-2); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
 .seg-btn { border: 0; background: transparent; color: var(--muted); font-size: 0.72rem; padding: 4px 10px; font-weight: 700; }
@@ -196,7 +215,8 @@ input, select {
   font-weight: 700;
 }
 
-.main-tap-row { display: grid; grid-template-columns: 1.55fr 1fr; gap: 7px; }
+.main-tap-row { display: grid; grid-template-columns: 1.65fr 1fr; gap: 7px; }
+.budo-group { display: grid; grid-template-columns: 2.6fr 1fr; gap: 5px; }
 .budo-btn {
   min-height: 76px;
   border-radius: 12px;
@@ -209,6 +229,21 @@ input, select {
   align-items: center;
   user-select: none;
 }
+.budo-10-btn {
+  min-height: 76px;
+  border-radius: 12px;
+  border: 2px dashed #38bdf8;
+  background: #0f2744;
+  color: #e0f2fe;
+  font-size: 1rem;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  user-select: none;
+}
+.budo-10-btn small { font-size: 0.62rem; font-weight: 600; color: #7dd3fc; }
 .budo-main { font-size: 1.15rem; font-weight: 800; }
 .budo-sub { font-size: 0.76rem; opacity: 0.92; margin-top: 2px; }
 
