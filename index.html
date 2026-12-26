@@ -17,7 +17,6 @@
   <header class="topbar">
     <div id="unit-tabs" class="unit-tabs"></div>
     <div class="topbar-actions">
-      <button id="spec-btn" class="icon-btn" type="button" title="設定差まとめ">📊</button>
       <button id="wakelock-btn" class="icon-btn" type="button" title="スリープ防止">☀️</button>
       <button id="settings-btn" class="icon-btn" type="button" title="設定・データ">⚙️</button>
     </div>
@@ -34,10 +33,7 @@
           <input id="unit-no-input" type="text" inputmode="numeric" placeholder="例: 738">
         </label>
         <label class="span-2">機種（ガリぞう氏確定値9機種）
-          <div class="machine-row">
-            <select id="machine-select"></select>
-            <button id="spec-btn-2" class="spec-mini-btn" type="button">📊 設定差</button>
-          </div>
+          <select id="machine-select"></select>
         </label>
         <label id="hall-custom-wrap" class="span-2 hidden">ホール名（自由入力）
           <input id="hall-custom-input" type="text" placeholder="ホール名を入力">
@@ -64,6 +60,16 @@
           <button id="delete-unit-btn" class="delete-unit-btn" type="button">🗑 この台を削除</button>
           <span id="delete-unit-hint" class="muted"></span>
         </div>
+      </div>
+    </details>
+
+    <details id="spec-accordion" class="card spec-accordion">
+      <summary id="spec-accordion-summary" class="card-summary">📊 設定差</summary>
+      <div class="spec-accordion-body">
+        <div class="scroll-x">
+          <table id="spec-table" class="spec-table"></table>
+        </div>
+        <a id="spec-detail-link" class="spec-link-btn" href="#" target="_blank" rel="noopener noreferrer">詳細はこちら（DMMぱちタウン） ↗</a>
       </div>
     </details>
 
@@ -137,7 +143,7 @@
       <div id="session-total-bar" class="session-total"></div>
     </section>
 
-    <section class="card">
+    <section class="card copy-card">
       <div class="row-between">
         <h2 class="sec-title">Gemini相談コピー</h2>
       </div>
@@ -158,6 +164,10 @@
 
   <!-- Sticky bottom thumb zone -->
   <footer class="thumb-dock">
+    <div class="dock-copy-bar">
+      <button id="dock-copy-mid-btn" class="copy-btn primary" type="button">📋 途中相談コピー</button>
+      <button id="dock-copy-end-btn" class="copy-btn" type="button">🏁 終了ログ</button>
+    </div>
     <div class="bonus-row">
       <button class="b-btn bb" data-bonus="soloBb" type="button">単独BB<span id="cnt-soloBb">0</span></button>
       <button class="b-btn bb" data-bonus="chBb" type="button">チェBB<span id="cnt-chBb">0</span></button>
@@ -217,23 +227,6 @@
         <button id="modal-ok-btn" type="button" class="btn-primary">G数で記録</button>
       </div>
       <button id="modal-cancel-btn" type="button" class="btn-link">キャンセル</button>
-    </div>
-  </div>
-
-  <!-- Spec Sheet Modal -->
-  <div id="spec-modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-box modal-wide">
-      <div class="row-between">
-        <div id="spec-modal-title" class="modal-title">設定差まとめ</div>
-        <button id="spec-close-top-btn" type="button" class="icon-btn">✕</button>
-      </div>
-      <div id="spec-tips" class="spec-tips"></div>
-      <div id="spec-actuals" class="spec-actuals"></div>
-      <div class="scroll-x">
-        <table id="spec-table" class="spec-table"></table>
-      </div>
-      <a id="spec-detail-link" class="spec-link-btn" href="#" target="_blank" rel="noopener noreferrer">詳細はこちら（DMMぱちタウン） ↗</a>
-      <button id="spec-close-btn" type="button" class="btn-secondary" style="width:100%;margin-top:8px;">閉じる</button>
     </div>
   </div>
 

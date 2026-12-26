@@ -289,6 +289,9 @@
     document.body.classList.toggle("landscape-swap", Boolean(session.landscapeSwap));
     $("landscape-swap-chk").checked = Boolean(session.landscapeSwap);
 
+    // Inline spec accordion (table + DMM link only)
+    renderSpecAccordion(spec);
+
     // Settings inputs
     $("rate-select").value = session.rateId || "50_50";
     $("lend-input").value = session.lendPer1k;
@@ -297,20 +300,8 @@
     updateWakeLockBtn();
   }
 
-  function openSpecModal() {
-    const u = Calc.ensureUnitDefaults(curUnit());
-    const spec = Specs.getMachineById(u.machineId);
-    const pg = Calc.getPersonalG(u);
-    const c = Calc.getCounts(u);
-
-    $("spec-modal-title").textContent = `📊 ${spec.name} 設定差まとめ`;
-    $("spec-tips").textContent = spec.tips || spec.note || "";
-    $("spec-actuals").innerHTML =
-      `<b>あなたの実戦値（個人 ${pg}G）</b>: ` +
-      `BB ${c.myBb}(${Calc.formatDenom(pg, c.myBb, 1)}) / RB ${c.myRb}(${Calc.formatDenom(pg, c.myRb, 1)}) / 合算 ${Calc.formatDenom(pg, c.myTotal, 1)}<br>` +
-      `単独RB ${u.soloRb || 0}(${Calc.formatDenom(pg, u.soloRb, 1)}) / チェRB ${u.chRb || 0}(${Calc.formatDenom(pg, u.chRb, 1)}) / ` +
-      `ぶどう ${Calc.formatDenom(pg, u.budo, 2)} / 非重複チェ ${Calc.formatDenom(pg, u.cherry, 1)}`;
-
+  function renderSpecAccordion(spec) {
+    $("spec-accordion-summary").textContent = `📊 ${spec.name} 設定差`;
     const hasChDiff = Boolean(spec.nonOverlapCherry);
     const head = `<thead><tr><th>設定</th><th>BIG</th><th>REG</th><th>合算</th><th>単独RB</th><th>チェRB</th><th>ぶどう</th><th class="${hasChDiff ? "hl-cherry" : ""}">非重複チェ</th><th>機械割</th></tr></thead>`;
     const rows = [0, 1, 2, 3, 4, 5].map((i) => {
@@ -321,11 +312,6 @@
     }).join("");
     $("spec-table").innerHTML = head + `<tbody>${rows}</tbody>`;
     $("spec-detail-link").href = spec.detailUrl || "#";
-    $("spec-modal").classList.remove("hidden");
-  }
-
-  function closeSpecModal() {
-    $("spec-modal").classList.add("hidden");
   }
 
   function openBonusModal(kind) {
@@ -486,18 +472,13 @@
     $("inv-cash-btn").addEventListener("click", () => { session.investMode = "cash"; saveSession(); renderInvestButtons(); });
     $("inv-medal-btn").addEventListener("click", () => { session.investMode = "medal"; saveSession(); renderInvestButtons(); });
 
-    $("copy-mid-btn").addEventListener("click", () => copyText(Calc.formatMidSessionCopy(curUnit(), session), "途中相談テキスト"));
-    $("copy-end-btn").addEventListener("click", () => copyText(Calc.formatEndSessionCopy(session), "終了ログ"));
+    const doCopyMid = () => copyText(Calc.formatMidSessionCopy(curUnit(), session), "途中相談テキスト");
+    const doCopyEnd = () => copyText(Calc.formatEndSessionCopy(session), "終了ログ");
+    $("copy-mid-btn").addEventListener("click", doCopyMid);
+    $("copy-end-btn").addEventListener("click", doCopyEnd);
+    $("dock-copy-mid-btn").addEventListener("click", doCopyMid);
+    $("dock-copy-end-btn").addEventListener("click", doCopyEnd);
     $("wakelock-btn").addEventListener("click", toggleWakeLock);
-
-    // Spec modal
-    $("spec-btn").addEventListener("click", openSpecModal);
-    $("spec-btn-2").addEventListener("click", openSpecModal);
-    $("spec-close-btn").addEventListener("click", closeSpecModal);
-    $("spec-close-top-btn").addEventListener("click", closeSpecModal);
-    $("spec-modal").addEventListener("click", (e) => {
-      if (e.target === $("spec-modal")) closeSpecModal();
-    });
 
     // Delete current unit tab
     $("delete-unit-btn").addEventListener("click", () => {

@@ -181,6 +181,8 @@ input, select {
 .neg { color: #f87171; font-weight: 700; }
 .muted { color: var(--muted); }
 
+.dock-copy-bar { display: none; }
+.spec-accordion-body { margin-top: 8px; }
 .copy-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .copy-btn {
   border: 1px solid var(--border);
@@ -446,7 +448,8 @@ input, select {
     border-left: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
+    justify-content: space-between;
+    gap: 6px;
     padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px);
     overflow: hidden;
   }
@@ -454,12 +457,25 @@ input, select {
     border-left: 0;
     border-right: 1px solid var(--border);
   }
-  .bonus-row { margin-bottom: 8px; }
-  .b-btn { padding: 10px 2px; font-size: 0.74rem; }
-  .main-tap-row { grid-template-columns: 1fr; gap: 8px; }
-  .budo-btn, .budo-10-btn { min-height: 92px; }
-  .side-stack { flex-direction: row; }
-  .cherry-btn, .undo-btn { min-height: 46px; flex: 1; }
+  .copy-card { display: none; }
+  .dock-copy-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .dock-copy-bar .copy-btn {
+    padding: 8px 6px;
+    font-size: 0.78rem;
+  }
+  .dock-controls-bottom { margin-top: auto; }
+  .bonus-row { margin-bottom: 6px; }
+  .b-btn { padding: 8px 2px; font-size: 0.72rem; }
+  .minor-row { margin-bottom: 6px; }
+  .m-btn { padding: 6px; font-size: 0.72rem; }
+  .main-tap-row { grid-template-columns: 1fr; gap: 6px; }
+  .budo-btn, .budo-10-btn { min-height: 76px; }
+  .side-stack { flex-direction: row; gap: 6px; }
+  .cherry-btn, .undo-btn { min-height: 42px; flex: 1; }
   .modal { align-items: center; padding: 8px; }
   .modal-box { max-height: 94dvh; padding: 10px 12px; }
   .numpad-grid button { padding: 8px; font-size: 1rem; }
