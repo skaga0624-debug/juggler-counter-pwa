@@ -211,42 +211,53 @@ test("all 9 machines have verified DMM detailUrl, 6 payout values, and tips", ()
   }
 });
 
-test("budo milestones record at 100/200, cross-over +10, and revert on Undo", () => {
-  // Exact 100 and 200 via +1
-  const u1 = Calc.createEmptyUnit({ startG: 0, currentG: 580, budo: 99 });
+test("budo milestones detect 100/200, cross-over +10, record modal hamari G, and Undo restores G", () => {
+  // Exact 100 via +1 with modal hamari G input
+  const u1 = Calc.createEmptyUnit({ startG: 0, currentG: 500, lastBonusTotalG: 400, currentHamariG: 100, budo: 99 });
+  const before1 = u1.budo;
   Calc.applyCounter(u1, "budo", 1);
-  assert.equal(u1.budo, 100);
-  assert.equal(u1.budoMilestones.length, 1);
-  assert.equal(u1.budoMilestones[0].milestone, 100);
-  assert.equal(u1.budoMilestones[0].grapeCount, 100);
-  assert.equal(u1.budoMilestones[0].personalGames, 580);
-  assert.equal(u1.budoMilestones[0].grapeRate, "1/5.80");
+  const ms1 = Calc.detectGrapeMilestone(before1, u1.budo);
+  assert.deepEqual(ms1, { milestone: 100, grapeCount: 100 });
+  const e1 = Calc.recordGrapeMilestone(u1, ms1.milestone, ms1.grapeCount, 180);
+  assert.equal(u1.currentHamariG, 180);
+  assert.equal(u1.currentG, 580);
+  assert.equal(e1.currentGames, 180);
+  assert.equal(e1.personalGames, 580);
+  assert.equal(e1.grapeRate, "1/5.80");
 
-  // Undo reverts below 100 and removes milestone
+  // Single Undo reverts grape count, milestone, AND modal-updated hamari/total G
   Calc.undoLast(u1);
   assert.equal(u1.budo, 99);
   assert.equal(u1.budoMilestones.length, 0);
+  assert.equal(u1.currentHamariG, 100);
+  assert.equal(u1.currentG, 500);
 
-  // Reach 200
+  // Reach 200 (skip G input keeps existing G)
   u1.budo = 199;
   u1.currentG = 1160;
+  u1.lastBonusTotalG = 1000;
+  u1.currentHamariG = 160;
   Calc.applyCounter(u1, "budo", 1);
-  assert.equal(u1.budoMilestones.length, 1);
-  assert.equal(u1.budoMilestones[0].milestone, 200);
-  assert.equal(u1.budoMilestones[0].grapeCount, 200);
-  assert.equal(u1.budoMilestones[0].totalGames, 1160);
+  const ms2 = Calc.detectGrapeMilestone(199, u1.budo);
+  assert.deepEqual(ms2, { milestone: 200, grapeCount: 200 });
+  const e2 = Calc.recordGrapeMilestone(u1, ms2.milestone, ms2.grapeCount, null);
+  assert.equal(e2.totalGames, 1160);
+  assert.equal(e2.grapeRate, "1/5.80");
 
   // +10 crossing 95 -> 105 records actual count 105
-  const u2 = Calc.createEmptyUnit({ startG: 0, currentG: 610, budo: 95 });
+  const u2 = Calc.createEmptyUnit({ startG: 0, lastBonusTotalG: 400, currentHamariG: 150, currentG: 550, budo: 95 });
   Calc.applyCounter(u2, "budo", 10);
-  assert.equal(u2.budo, 105);
-  assert.equal(u2.budoMilestones.length, 1);
-  assert.equal(u2.budoMilestones[0].milestone, 100);
-  assert.equal(u2.budoMilestones[0].grapeCount, 105);
-  assert.equal(u2.budoMilestones[0].grapeRate, "1/5.81");
+  const msCross = Calc.detectGrapeMilestone(95, u2.budo);
+  assert.deepEqual(msCross, { milestone: 100, grapeCount: 105 });
+  const eCross = Calc.recordGrapeMilestone(u2, msCross.milestone, msCross.grapeCount, 210);
+  assert.equal(eCross.grapeCount, 105);
+  assert.equal(eCross.personalGames, 610);
+  assert.equal(eCross.grapeRate, "1/5.81");
 
-  // Undo +10 reverts to 95 and removes milestone
+  // Undo +10 reverts to 95, removes milestone, and restores hamari G 150
   Calc.undoLast(u2);
   assert.equal(u2.budo, 95);
   assert.equal(u2.budoMilestones.length, 0);
+  assert.equal(u2.currentHamariG, 150);
+  assert.equal(u2.currentG, 550);
 });

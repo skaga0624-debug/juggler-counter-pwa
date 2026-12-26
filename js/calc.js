@@ -220,32 +220,61 @@
     }
   }
 
+  function detectGrapeMilestone(before, after) {
+    if (Math.floor(after / 100) > Math.floor(before / 100)) {
+      return {
+        milestone: Math.floor(after / 100) * 100,
+        grapeCount: after,
+      };
+    }
+    return null;
+  }
+
   function applyCounter(u, field, delta) {
     ensureUnitDefaults(u);
     const d = delta == null ? 1 : delta;
     const before = Number(u[field]) || 0;
     const after = Math.max(0, before + d);
     u[field] = after;
-    let addedMilestone = false;
-    let milestoneEntry = null;
-    if (field === "budo" && d > 0 && Math.floor(after / 100) > Math.floor(before / 100)) {
-      const milestone = Math.floor(after / 100) * 100;
-      const pg = getPersonalG(u);
-      const tg = Number(u.currentG) || 0;
-      const grapeRate = pg > 0 ? formatDenom(pg, after, 2) : "-";
-      milestoneEntry = {
-        milestone,
-        grapeCount: after,
-        personalGames: pg,
-        totalGames: tg,
-        grapeRate,
-        timestamp: Date.now(),
-      };
-      u.budoMilestones.push(milestoneEntry);
-      addedMilestone = true;
-    }
-    pushUndo(u, { type: "counter", field, delta: d, addedMilestone });
+    pushUndo(u, { type: "counter", field, delta: d, addedMilestone: false });
     return u;
+  }
+
+  function recordGrapeMilestone(u, milestone, grapeCount, inputHamariG) {
+    ensureUnitDefaults(u);
+    const prevCurrentG = Number(u.currentG) || 0;
+    const prevCurrentHamariG = Number(u.currentHamariG) || 0;
+    const hasG = inputHamariG !== null && inputHamariG !== undefined && inputHamariG !== "" && !Number.isNaN(Number(inputHamariG));
+    if (hasG) {
+      setCurrentHamariG(u, Math.max(0, Number(inputHamariG)));
+    }
+    const pg = getPersonalG(u);
+    const tg = Number(u.currentG) || 0;
+    const entry = {
+      milestone,
+      grapeCount,
+      currentGames: Number(u.currentHamariG) || 0,
+      personalGames: pg,
+      totalGames: tg,
+      grapeRate: pg > 0 ? formatDenom(pg, grapeCount, 2) : "-",
+      timestamp: Date.now(),
+    };
+    u.budoMilestones.push(entry);
+
+    // Attach to the immediately preceding budo counter undo entry so 1 Undo reverts both
+    const top = u.undoStack && u.undoStack.length ? u.undoStack[u.undoStack.length - 1] : null;
+    if (top && top.type === "counter" && top.field === "budo") {
+      top.addedMilestone = true;
+      top.prevCurrentG = prevCurrentG;
+      top.prevCurrentHamariG = prevCurrentHamariG;
+    } else {
+      pushUndo(u, {
+        type: "milestone",
+        prevCurrentG,
+        prevCurrentHamariG,
+      });
+    }
+    return entry;
   }
 
   function applyInvestCash(u, yen) {
@@ -349,6 +378,14 @@
       if (last.addedMilestone && Array.isArray(u.budoMilestones) && u.budoMilestones.length) {
         u.budoMilestones.pop();
       }
+      if (last.prevCurrentG !== undefined) u.currentG = last.prevCurrentG;
+      if (last.prevCurrentHamariG !== undefined) u.currentHamariG = last.prevCurrentHamariG;
+    } else if (last.type === "milestone") {
+      if (Array.isArray(u.budoMilestones) && u.budoMilestones.length) {
+        u.budoMilestones.pop();
+      }
+      if (last.prevCurrentG !== undefined) u.currentG = last.prevCurrentG;
+      if (last.prevCurrentHamariG !== undefined) u.currentHamariG = last.prevCurrentHamariG;
     } else if (last.type === "investYen") {
       u.investYen = Math.max(0, (Number(u.investYen) || 0) - last.delta);
     } else if (last.type === "investMedals") {
@@ -466,7 +503,9 @@
     calcFinance,
     calcReverseBudo,
     estimateSettings,
+    detectGrapeMilestone,
     applyCounter,
+    recordGrapeMilestone,
     applyInvestCash,
     applyInvestMedal,
     applyBonus,

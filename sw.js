@@ -1,4 +1,4 @@
-const CACHE_NAME = "juggler-counter-pwa-v5";
+const CACHE_NAME = "juggler-counter-pwa-v6";
 const ASSETS = [
   "./",
   "./index.html",

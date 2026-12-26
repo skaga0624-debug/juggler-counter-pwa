@@ -8,6 +8,7 @@
   let session = loadSession();
   let estMode = "combined"; // "combined" | "personal"
   let pendingBonusKind = null;
+  let pendingGrapeMilestone = null;
   let numpadBuf = "";
   let wakeLockObj = null;
   let toastTimer = null;
@@ -344,19 +345,66 @@
     $("bonus-modal").classList.add("hidden");
   }
 
+  function openGrapeModal(milestone, grapeCount) {
+    pendingGrapeMilestone = { milestone, grapeCount };
+    const u = Calc.ensureUnitDefaults(curUnit());
+    $("grape-modal-title").textContent = `🍇 ぶどう${milestone}回突破（${grapeCount}回）`;
+    $("grape-hamari-input").value = u.currentHamariG > 0 ? String(u.currentHamariG) : "";
+    $("grape-modal").classList.remove("hidden");
+    setTimeout(() => { try { $("grape-hamari-input").focus(); } catch (_) {} }, 50);
+  }
+
+  function closeGrapeModal() {
+    pendingGrapeMilestone = null;
+    $("grape-modal").classList.add("hidden");
+  }
+
   function bindEvents() {
-    $("budo-btn").addEventListener("click", () => {
-      Calc.applyCounter(curUnit(), "budo", 1);
+    function handleBudoAdd(delta, el, toastMsg) {
+      const u = Calc.ensureUnitDefaults(curUnit());
+      const before = Number(u.budo) || 0;
+      Calc.applyCounter(u, "budo", delta);
+      const after = Number(u.budo) || 0;
       saveSession();
-      flashEl($("budo-btn"));
+      flashEl(el);
+      const ms = Calc.detectGrapeMilestone(before, after);
+      if (ms) {
+        renderAll();
+        openGrapeModal(ms.milestone, ms.grapeCount);
+        return;
+      }
+      if (toastMsg) showToast(toastMsg);
       renderAll();
+    }
+
+    $("budo-btn").addEventListener("click", () => handleBudoAdd(1, $("budo-btn"), null));
+    $("budo-10-btn").addEventListener("click", () => handleBudoAdd(10, $("budo-10-btn"), "ぶどう +10"));
+    $("grape-ok-btn").addEventListener("click", () => {
+      if (!pendingGrapeMilestone) return;
+      const val = $("grape-hamari-input").value.trim();
+      const entry = Calc.recordGrapeMilestone(
+        curUnit(),
+        pendingGrapeMilestone.milestone,
+        pendingGrapeMilestone.grapeCount,
+        val === "" ? null : val
+      );
+      saveSession();
+      closeGrapeModal();
+      renderAll();
+      showToast(`🍇 ${entry.milestone}回を記録 (${entry.grapeRate})`);
     });
-    $("budo-10-btn").addEventListener("click", () => {
-      Calc.applyCounter(curUnit(), "budo", 10);
+    $("grape-skip-btn").addEventListener("click", () => {
+      if (!pendingGrapeMilestone) return;
+      const entry = Calc.recordGrapeMilestone(
+        curUnit(),
+        pendingGrapeMilestone.milestone,
+        pendingGrapeMilestone.grapeCount,
+        null
+      );
       saveSession();
-      flashEl($("budo-10-btn"));
-      showToast("ぶどう +10");
+      closeGrapeModal();
       renderAll();
+      showToast(`🍇 ${entry.milestone}回を記録しました`);
     });
     $("cherry-btn").addEventListener("click", () => {
       Calc.applyCounter(curUnit(), "cherry", 1);
