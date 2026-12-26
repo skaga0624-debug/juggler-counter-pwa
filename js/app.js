@@ -4,6 +4,7 @@
   const Specs = window.JugglerSpecs;
   const Calc = window.JugglerCalc;
   const STORAGE_KEY = "juggler_counter_pwa_v1";
+  const APP_VERSION = "v7";
 
   let session = loadSession();
   let estMode = "combined"; // "combined" | "personal"
@@ -351,7 +352,6 @@
     $("grape-modal-title").textContent = `🍇 ぶどう${milestone}回突破（${grapeCount}回）`;
     $("grape-hamari-input").value = u.currentHamariG > 0 ? String(u.currentHamariG) : "";
     $("grape-modal").classList.remove("hidden");
-    setTimeout(() => { try { $("grape-hamari-input").focus(); } catch (_) {} }, 50);
   }
 
   function closeGrapeModal() {
@@ -605,6 +605,23 @@
       URL.revokeObjectURL(a.href);
       showToast("JSONを書き出しました");
     });
+    $("app-version-label").textContent = `App ${APP_VERSION}`;
+    $("force-update-btn").addEventListener("click", async () => {
+      try {
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        showToast("キャッシュを削除し再読み込みします");
+        setTimeout(() => window.location.reload(), 250);
+      } catch (_) {
+        window.location.reload();
+      }
+    });
     $("reset-day-btn").addEventListener("click", () => {
       if (!confirm("本日の全データをリセットしますか？")) return;
       session = Calc.createEmptySession();
@@ -617,7 +634,12 @@
 
   function registerSW() {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker
+        .register("./sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          if (reg && reg.update) reg.update().catch(() => {});
+        })
+        .catch(() => {});
     }
   }
 

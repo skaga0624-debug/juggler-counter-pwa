@@ -261,3 +261,42 @@ test("budo milestones detect 100/200, cross-over +10, record modal hamari G, and
   assert.equal(u2.currentHamariG, 150);
   assert.equal(u2.currentG, 550);
 });
+
+test("legacy v1-v5 unit objects without milestone/history fields recover safely", () => {
+  const legacy = {
+    id: "u_old",
+    hall: "BDH",
+    unitNo: "738",
+    machineId: "my_vi",
+    startG: 1000,
+    startBb: 3,
+    startRb: 4,
+    currentG: 1500,
+    budo: 99,
+    cherry: 20,
+    soloBb: 1,
+    chBb: 0,
+    rareBb: 0,
+    soloRb: 1,
+    chRb: 0,
+    investYen: 5000,
+    investMedals: 0,
+    currentMedals: "",
+  };
+  Calc.ensureUnitDefaults(legacy);
+  assert.ok(Array.isArray(legacy.budoMilestones));
+  assert.ok(Array.isArray(legacy.bonusHistory));
+  assert.ok(Array.isArray(legacy.undoStack));
+
+  Calc.applyCounter(legacy, "budo", 1);
+  const ms = Calc.detectGrapeMilestone(99, legacy.budo);
+  assert.deepEqual(ms, { milestone: 100, grapeCount: 100 });
+  const entry = Calc.recordGrapeMilestone(legacy, ms.milestone, ms.grapeCount, 120);
+  assert.equal(entry.milestone, 100);
+  assert.equal(entry.grapeCount, 100);
+  assert.equal(legacy.budoMilestones.length, 1);
+
+  Calc.undoLast(legacy);
+  assert.equal(legacy.budo, 99);
+  assert.equal(legacy.budoMilestones.length, 0);
+});

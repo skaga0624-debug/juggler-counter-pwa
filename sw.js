@@ -1,4 +1,4 @@
-const CACHE_NAME = "juggler-counter-pwa-v6";
+const CACHE_NAME = "juggler-counter-pwa-v7";
 const ASSETS = [
   "./",
   "./index.html",
@@ -12,34 +12,61 @@ const ASSETS = [
   "./icons/icon-512.png",
 ];
 
+function isNetworkFirstRequest(req) {
+  if (req.mode === "navigate") return true;
+  const url = new URL(req.url);
+  return /\.(html?|js|css|json)$/i.test(url.pathname) || url.pathname.endsWith("/");
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS.map((u) => new Request(u, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request)
+  const req = event.request;
+
+  // Network-First for HTML/JS/CSS/JSON so iOS PWA always picks up latest release when online
+  if (isNetworkFirstRequest(req)) {
+    event.respondWith(
+      fetch(req, { cache: "no-store" })
         .then((resp) => {
           if (resp && resp.status === 200 && resp.type === "basic") {
             const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
           return resp;
         })
-        .catch(() => caches.match("./index.html"));
+        .catch(() => caches.match(req).then((c) => c || caches.match("./index.html")))
+    );
+    return;
+  }
+
+  // Cache-First for static icons/images
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((resp) => {
+        if (resp && resp.status === 200 && resp.type === "basic") {
+          const copy = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return resp;
+      });
     })
   );
 });

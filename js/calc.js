@@ -290,7 +290,11 @@
   }
 
   function ensureUnitDefaults(u) {
+    if (!Array.isArray(u.bonusHistory)) u.bonusHistory = [];
     if (!Array.isArray(u.budoMilestones)) u.budoMilestones = [];
+    if (!Array.isArray(u.undoStack)) u.undoStack = [];
+    if (u.budo === undefined || u.budo === null || Number.isNaN(Number(u.budo))) u.budo = 0;
+    if (u.cherry === undefined || u.cherry === null || Number.isNaN(Number(u.cherry))) u.cherry = 0;
     if (u.startHamariG === undefined) u.startHamariG = 0;
     if (u.lastBonusTotalG === undefined) u.lastBonusTotalG = Number(u.currentG) || Number(u.startG) || 0;
     if (u.currentHamariG === undefined) u.currentHamariG = 0;

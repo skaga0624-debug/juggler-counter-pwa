@@ -309,7 +309,7 @@ input, select {
 
 /* Modals */
 .modal {
-  position: fixed; inset: 0; z-index: 60;
+  position: fixed; inset: 0; z-index: 100;
   background: rgba(0, 0, 0, 0.72);
   display: flex; justify-content: center; align-items: flex-end;
   padding: 12px;
@@ -391,6 +391,26 @@ input, select {
 .btn-secondary { background: #334155; color: #fff; border: 0; border-radius: 8px; padding: 11px; font-weight: 700; }
 .btn-danger { background: #991b1b; color: #fff; border: 0; border-radius: 8px; padding: 11px; font-weight: 700; }
 .btn-link { width: 100%; background: transparent; color: var(--muted); border: 0; padding: 8px; margin-top: 4px; }
+.app-ver-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+.btn-update {
+  background: #0c4a6e;
+  color: #e0f2fe;
+  border: 1px solid #38bdf8;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
 
 .toast {
   position: fixed; left: 50%; top: 64px; transform: translateX(-50%);
