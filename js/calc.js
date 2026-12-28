@@ -47,16 +47,24 @@
     };
   }
 
+  function getLocalDateStr(dateObj) {
+    const d = dateObj || new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
   function createEmptySession(dateStr) {
-    const d = dateStr || new Date().toISOString().slice(0, 10);
+    const d = dateStr || getLocalDateStr();
     return {
       date: d,
-      rateId: "50_50",
-      lendPer1k: 50,
+      rateId: "46_50",
+      lendPer1k: 46,
       exchPer1k: 50,
       investMode: "cash", // "cash" | "medal"
       medalStep: 46, // 46 | 50
-      wakeLockOn: false,
+      wakeLockOn: true,
       landscapeSwap: false,
       activeUnitIndex: 0,
       units: [createEmptyUnit()],
@@ -102,7 +110,7 @@
   }
 
   function calcFinance(u, session) {
-    const lend = Number(session.lendPer1k) || 50;
+    const lend = Number(session.lendPer1k) || 46;
     const exch = Number(session.exchPer1k) || 50;
     const yen = Number(u.investYen) || 0;
     const medalsIn = Number(u.investMedals) || 0;
@@ -324,10 +332,17 @@
   function setDirectTotalG(u, totalG) {
     ensureUnitDefaults(u);
     const tg = Math.max(0, Number(totalG) || 0);
+    // Keep lastBonusTotalG anchored to the previous bonus (or startG before first bonus)
+    // so the next bonus hamariG does NOT double-add onto a manually corrected total G.
     u.currentG = tg;
-    u.lastBonusTotalG = tg;
-    u.currentHamariG = 0;
-    u.firstBonusDone = true;
+    const base = Number(u.lastBonusTotalG) || 0;
+    if (tg >= base) {
+      u.currentHamariG = u.firstBonusDone ? tg - base : (tg - base) + Math.max(0, Number(u.startHamariG) || 0);
+    } else {
+      // User corrected totalG below previous anchor (e.g., typo recovery on startG/totalG)
+      u.lastBonusTotalG = tg;
+      u.currentHamariG = 0;
+    }
     return tg;
   }
 
@@ -449,7 +464,7 @@
       .join(" / ");
 
     const lines = [
-      `【ジャグラー途中相談 ${session.date}】`,
+      `【ジャグラー途中相談 ${session.date || getLocalDateStr()}】`,
       `ホール: ${hall} / 台番: ${u.unitNo || "未入力"} / 機種: ${spec.name}`,
       `総G: ${tg}G (開始 ${u.startG}G / 個人 ${pg}G)`,
       `全体: BB${c.totalBb}(${formatDenom(tg, c.totalBb)}) RB${c.totalRb}(${formatDenom(tg, c.totalRb)}) 合算${formatDenom(tg, c.grandTotal)}`,
@@ -472,7 +487,7 @@
   function formatEndSessionCopy(session) {
     const totals = calcSessionTotals(session);
     const lines = [
-      `【ジャグラー稼働終了ログ ${session.date}】`,
+      `【ジャグラー稼働終了ログ ${session.date || getLocalDateStr()}】`,
       `交換率設定: ${session.lendPer1k}枚貸 / ${session.exchPer1k}枚交換`,
       `トータル: 投資換算 ${totals.totalInYenEq.toLocaleString()}円 / 収支 ${totals.totalBalanceYen >= 0 ? "+" : ""}${totals.totalBalanceYen.toLocaleString()}円 / 差枚 ${totals.totalDiffMedals >= 0 ? "+" : ""}${totals.totalDiffMedals}枚`,
       "",
@@ -494,6 +509,7 @@
   }
 
   return {
+    getLocalDateStr,
     createEmptyUnit,
     createEmptySession,
     deleteUnit,

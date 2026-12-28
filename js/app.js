@@ -4,7 +4,7 @@
   const Specs = window.JugglerSpecs;
   const Calc = window.JugglerCalc;
   const STORAGE_KEY = "juggler_counter_pwa_v1";
-  const APP_VERSION = "v7";
+  const APP_VERSION = "v8";
 
   let session = loadSession();
   let estMode = "combined"; // "combined" | "personal"
@@ -22,6 +22,11 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.units) && parsed.units.length > 0) {
+          if (parsed.wakeLockOn === undefined) parsed.wakeLockOn = true;
+          if (parsed.lendPer1k === undefined) parsed.lendPer1k = 46;
+          if (parsed.exchPer1k === undefined) parsed.exchPer1k = 50;
+          if (parsed.rateId === undefined) parsed.rateId = "46_50";
+          parsed.date = Calc.getLocalDateStr();
           return parsed;
         }
       }
@@ -53,11 +58,12 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), 1800);
   }
 
-  function flashEl(el) {
+  function flashEl(el, cls) {
     if (!el) return;
-    el.classList.remove("flash");
+    const targetCls = cls || "flash";
+    el.classList.remove("flash", "flash-budo", "flash-cherry", "flash-minor", "flash-bonus");
     void el.offsetWidth;
-    el.classList.add("flash");
+    el.classList.add(targetCls);
   }
 
   async function copyText(text, label) {
@@ -78,25 +84,40 @@
     }
   }
 
+  async function acquireWakeLock(silent) {
+    if (!("wakeLock" in navigator) || wakeLockObj) return false;
+    try {
+      wakeLockObj = await navigator.wakeLock.request("screen");
+      wakeLockObj.addEventListener("release", () => {
+        wakeLockObj = null;
+        updateWakeLockBtn();
+      });
+      updateWakeLockBtn();
+      if (!silent) showToast("スリープ防止 ON");
+      return true;
+    } catch (_) {
+      updateWakeLockBtn();
+      return false;
+    }
+  }
+
   async function toggleWakeLock() {
     if (!("wakeLock" in navigator)) {
       showToast("このブラウザはスリープ防止非対応です");
       return;
     }
     try {
-      if (wakeLockObj) {
-        await wakeLockObj.release();
-        wakeLockObj = null;
+      if (wakeLockObj || session.wakeLockOn) {
+        if (wakeLockObj) {
+          await wakeLockObj.release();
+          wakeLockObj = null;
+        }
         session.wakeLockOn = false;
         showToast("スリープ防止 OFF");
       } else {
-        wakeLockObj = await navigator.wakeLock.request("screen");
         session.wakeLockOn = true;
-        wakeLockObj.addEventListener("release", () => {
-          wakeLockObj = null;
-          updateWakeLockBtn();
-        });
-        showToast("スリープ防止 ON");
+        const ok = await acquireWakeLock(false);
+        if (!ok) showToast("スリープ防止の取得待機中（画面操作で有効化）");
       }
       saveSession();
       updateWakeLockBtn();
@@ -106,7 +127,25 @@
   }
 
   function updateWakeLockBtn() {
-    $("wakelock-btn").classList.toggle("on", Boolean(wakeLockObj));
+    $("wakelock-btn").classList.toggle("on", Boolean(wakeLockObj) || Boolean(session.wakeLockOn));
+  }
+
+  function initWakeLockAuto() {
+    if (session.wakeLockOn) {
+      acquireWakeLock(true);
+    }
+    const onFirstInteract = () => {
+      if (session.wakeLockOn && !wakeLockObj) {
+        acquireWakeLock(true);
+      }
+    };
+    document.addEventListener("pointerdown", onFirstInteract, { passive: true });
+    document.addEventListener("touchstart", onFirstInteract, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && session.wakeLockOn && !wakeLockObj) {
+        acquireWakeLock(true);
+      }
+    });
   }
 
   function initSelects() {
@@ -310,7 +349,7 @@
     renderSpecAccordion(spec);
 
     // Settings inputs
-    $("rate-select").value = session.rateId || "50_50";
+    $("rate-select").value = session.rateId || "46_50";
     $("lend-input").value = session.lendPer1k;
     $("exch-input").value = session.exchPer1k;
     $("memo-input").value = u.memo || "";
@@ -366,7 +405,7 @@
       Calc.applyCounter(u, "budo", delta);
       const after = Number(u.budo) || 0;
       saveSession();
-      flashEl(el);
+      flashEl(el, "flash-budo");
       const ms = Calc.detectGrapeMilestone(before, after);
       if (ms) {
         renderAll();
@@ -409,14 +448,14 @@
     $("cherry-btn").addEventListener("click", () => {
       Calc.applyCounter(curUnit(), "cherry", 1);
       saveSession();
-      flashEl($("cherry-btn"));
+      flashEl($("cherry-btn"), "flash-cherry");
       renderAll();
     });
     document.querySelectorAll("[data-counter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         Calc.applyCounter(curUnit(), btn.dataset.counter, 1);
         saveSession();
-        flashEl(btn);
+        flashEl(btn, "flash-minor");
         renderAll();
       });
     });
@@ -535,8 +574,16 @@
     $("inv-cash-btn").addEventListener("click", () => { session.investMode = "cash"; saveSession(); renderInvestButtons(); });
     $("inv-medal-btn").addEventListener("click", () => { session.investMode = "medal"; saveSession(); renderInvestButtons(); });
 
-    const doCopyMid = () => copyText(Calc.formatMidSessionCopy(curUnit(), session), "途中相談テキスト");
-    const doCopyEnd = () => copyText(Calc.formatEndSessionCopy(session), "終了ログ");
+    const doCopyMid = () => {
+      session.date = Calc.getLocalDateStr();
+      saveSession();
+      copyText(Calc.formatMidSessionCopy(curUnit(), session), "途中相談テキスト");
+    };
+    const doCopyEnd = () => {
+      session.date = Calc.getLocalDateStr();
+      saveSession();
+      copyText(Calc.formatEndSessionCopy(session), "終了ログ");
+    };
     $("copy-mid-btn").addEventListener("click", doCopyMid);
     $("copy-end-btn").addEventListener("click", doCopyEnd);
     $("dock-copy-mid-btn").addEventListener("click", doCopyMid);
@@ -583,7 +630,7 @@
       }
     });
     $("lend-input").addEventListener("change", (e) => {
-      session.lendPer1k = Math.max(1, Number(e.target.value) || 50);
+      session.lendPer1k = Math.max(1, Number(e.target.value) || 46);
       saveSession();
       renderAll();
     });
@@ -646,5 +693,6 @@
   initSelects();
   bindEvents();
   renderAll();
+  initWakeLockAuto();
   registerSW();
 })();

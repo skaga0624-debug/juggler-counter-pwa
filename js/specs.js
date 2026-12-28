@@ -210,10 +210,12 @@
 
   const HALL_PRESETS = ["BDH", "ライジング苗穂", "その他"];
   const RATE_PRESETS = [
-    { id: "50_50", label: "等価 (50枚貸 / 50枚交換)", lendPer1k: 50, exchPer1k: 50 },
     { id: "46_50", label: "非等価 (46枚貸 / 50枚交換)", lendPer1k: 46, exchPer1k: 50 },
     { id: "46_52", label: "5.2枚 (46枚貸 / 52枚交換)", lendPer1k: 46, exchPer1k: 52 },
+    { id: "47_50", label: "非等価 (47枚貸 / 50枚交換)", lendPer1k: 47, exchPer1k: 50 },
+    { id: "47_52", label: "5.2枚 (47枚貸 / 52枚交換)", lendPer1k: 47, exchPer1k: 52 },
     { id: "46_46", label: "46枚等価 (46枚貸 / 46枚交換)", lendPer1k: 46, exchPer1k: 46 },
+    { id: "50_50", label: "等価 (50枚貸 / 50枚交換)", lendPer1k: 50, exchPer1k: 50 },
   ];
 
   function getMachineById(id) {

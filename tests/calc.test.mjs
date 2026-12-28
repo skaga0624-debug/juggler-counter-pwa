@@ -300,3 +300,36 @@ test("legacy v1-v5 unit objects without milestone/history fields recover safely"
   assert.equal(legacy.budo, 99);
   assert.equal(legacy.budoMilestones.length, 0);
 });
+
+test("manual setDirectTotalG does not cause double-addition on next bonus", () => {
+  const u = Calc.createEmptyUnit({ startG: 0, startHamariG: 0 });
+  Calc.applyBonus(u, "soloBb", 5000);
+  assert.equal(u.lastBonusTotalG, 5000);
+  assert.equal(u.currentG, 5000);
+
+  // User manually adjusts totalG to 5140 during play
+  Calc.setDirectTotalG(u, 5140);
+  assert.equal(u.currentG, 5140);
+  assert.equal(u.lastBonusTotalG, 5000); // anchor stays at previous bonus!
+  assert.equal(u.currentHamariG, 140);
+
+  // Next bonus registered at hamari 409G -> 5000 + 409 = 5409G (NOT 5140 + 409 = 5549G)
+  const r = Calc.applyBonus(u, "chRb", 409);
+  assert.equal(u.currentG, 5409);
+  assert.equal(u.lastBonusTotalG, 5409);
+  assert.equal(r.histEntry.totalG, 5409);
+  assert.equal(r.histEntry.gap, 409);
+});
+
+test("default session uses 46 lend, wakeLockOn true, local YYYY-MM-DD date, and rate presets", () => {
+  const s = Calc.createEmptySession();
+  assert.equal(s.lendPer1k, 46);
+  assert.equal(s.rateId, "46_50");
+  assert.equal(s.wakeLockOn, true);
+  assert.match(s.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(s.date, Calc.getLocalDateStr(new Date()));
+
+  const lends = new Set(Specs.RATE_PRESETS.map((r) => r.lendPer1k));
+  assert.ok(lends.has(46) && lends.has(47) && lends.has(50));
+  assert.ok(Specs.RATE_PRESETS.some((r) => r.exchPer1k === 52));
+});
